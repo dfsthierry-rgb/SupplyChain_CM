@@ -1,0 +1,146 @@
+export interface SpecialGroup {
+  id: string;
+  name: string;
+  codes: string[];
+}
+
+export interface Settings {
+  forecastMonths: number;
+  safetyMargin: number;
+  daysInMonth: number;
+  exchangeRate: number;
+  thresholdCritical: number;
+  thresholdAttention: number;
+  thresholdNormal: number;
+  updatedAt: string;
+  specialGroups?: SpecialGroup[];
+}
+
+export interface RawProduct {
+  TIPO: string;
+  ITEM: string;
+  CÓDIGO: string;
+  MATERIAL: string;
+  MALHA: string;
+  FIO: string;
+  LARGURA: string;
+  'kg/m²': number;
+  'USD/m²': number;
+  ESTOQUE: number;
+  'EM TRÂNSITO': number;
+  COTAÇÃO: string;
+  PO: string;
+  PRODUÇÃO: string;
+  AGUARDANDO: string;
+  'NOTA FISCAL': string;
+  CONTAINER: string;
+  EMBARCADO: string;
+  TRANSBORDO: string;
+  ATRACADO: string;
+  LIBERADO: string;
+  'CONSUMO ANO ATUAL POR DIA': number;
+  'CONSUMO ANO ANTERIOS POR DIA': number;
+  'CONSUMO EM 24 MESES POR DIA': number;
+  'QUANTIDADE TOTAL EM 24 MESES': number;
+  RELATIVO?: string;
+  GRUPO?: string;
+}
+
+export interface Product {
+  id: string;
+  datasetId: string;
+  tipo: string;
+  item: string;
+  codigo: string;
+  material: string;
+  malha: string;
+  fio: string;
+  largura: string;
+  kgM2: number;
+  usdM2: number;
+  estoque: number;
+  emTransito: number;
+  cotacao: string;
+  po: string;
+  producao: string;
+  aguardando: string;
+  notaFiscal: string;
+  container: string;
+  embarcado: string;
+  transbordo: string;
+  atracado: string;
+  liberado: string;
+  consumoAnoAtualDia: number;
+  consumoAnoAnteriorDia: number;
+  consumo24MesesDia: number;
+  quantidadeTotal24Meses: number;
+  relativo: string;
+}
+
+export interface ConsolidatedProduct {
+  id: string; // generated based on grouping keys
+  isSpecialGroup?: boolean;
+  tipo: string; // Misto or specific
+  item: string; // from main item
+  material: string;
+  malha: string;
+  fio: string;
+  largura: string;
+  usdM2: number; // weighted average or simple average
+  estoque: number;
+  emTransito: number;
+  consumo24MesesDia: number;
+  quantidadeTotal24Meses: number;
+  
+  // Derived fields
+  consumoMedioMensal: number;
+  giroEstoqueMensalAtual: number;
+  statusEstoqueAtual: 'Crítico' | 'Atenção' | 'Normal' | 'Excesso';
+  
+  // Interactive fields
+  quantidadeSugeridaCompra: number;
+  giroEstoqueFuturo: number;
+  statusEstoqueFuturo: 'Crítico' | 'Atenção' | 'Normal' | 'Excesso';
+  
+  // Original products
+  originalProducts: Product[];
+}
+
+export interface PurchaseOrderItem {
+  itemDescription: string;
+  type: string;
+  code: string;
+  malha: string;
+  fio: string;
+  largura: string;
+  material: string;
+  quantity: number;
+  unitPriceUsd: number;
+  totalUsd: number;
+  totalBrl: number;
+  currentTurnover: number;
+  currentStatus: string;
+  futureTurnover: number;
+  futureStatus: string;
+}
+
+export interface PurchaseOrder {
+  id: string;
+  userId: string;
+  userName: string;
+  createdAt: string;
+  updatedAt: string;
+  status: 'programmed' | 'edited' | 'cancelled';
+  totalUsd: number;
+  totalBrl: number;
+  items: PurchaseOrderItem[];
+  originalOrderId?: string;
+}
+
+export interface Dataset {
+  id: string;
+  userId: string;
+  createdAt: string;
+  fileName: string;
+  rowCount: number;
+}

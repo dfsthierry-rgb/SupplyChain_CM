@@ -1,0 +1,127 @@
+{
+  "entities": {
+    "Settings": {
+      "title": "Settings",
+      "description": "User configurable parameters for the application",
+      "type": "object",
+      "properties": {
+        "forecastMonths": { "type": "number", "description": "Período de Previsão de Compra em meses" },
+        "safetyMargin": { "type": "number", "description": "Margem de Segurança para Compra em %" },
+        "daysInMonth": { "type": "number", "description": "Fator para cálculo do consumo mensal" },
+        "exchangeRate": { "type": "number", "description": "Taxa de Câmbio USD/BRL" },
+        "thresholdCritical": { "type": "number", "description": "Limiar para Giro Estoque Crítico (meses)" },
+        "thresholdAttention": { "type": "number", "description": "Limiar para Giro Estoque Atenção (meses)" },
+        "thresholdNormal": { "type": "number", "description": "Limiar para Giro Estoque Normal (meses)" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last update timestamp" }
+      },
+      "required": ["forecastMonths", "safetyMargin", "daysInMonth", "exchangeRate", "thresholdCritical", "thresholdAttention", "thresholdNormal"]
+    },
+    "PurchaseOrder": {
+      "title": "PurchaseOrder",
+      "description": "A programmed purchase order containing multiple items",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique ID of the purchase order" },
+        "userId": { "type": "string", "description": "ID of the user who created the order" },
+        "userName": { "type": "string", "description": "Name of the user who created the order" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last update timestamp" },
+        "status": { "type": "string", "enum": ["programmed", "edited", "cancelled"], "description": "Status of the order" },
+        "totalUsd": { "type": "number", "description": "Total value in USD" },
+        "totalBrl": { "type": "number", "description": "Total value in BRL" },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "itemDescription": { "type": "string" },
+              "type": { "type": "string" },
+              "code": { "type": "string", "description": "CÓDIGO SILÓGICA ESCOLHIDO" },
+              "malha": { "type": "string" },
+              "fio": { "type": "string" },
+              "largura": { "type": "string" },
+              "material": { "type": "string" },
+              "quantity": { "type": "number", "description": "Quantidade Final a Comprar (m²)" },
+              "unitPriceUsd": { "type": "number", "description": "Valor Unitário (USD/m²)" },
+              "totalUsd": { "type": "number" },
+              "totalBrl": { "type": "number" },
+              "currentTurnover": { "type": "number" },
+              "currentStatus": { "type": "string" },
+              "futureTurnover": { "type": "number" },
+              "futureStatus": { "type": "string" }
+            },
+            "required": ["itemDescription", "type", "code", "malha", "fio", "largura", "material", "quantity", "unitPriceUsd", "totalUsd", "totalBrl"]
+          }
+        },
+        "originalOrderId": { "type": "string", "description": "If this is an edit, the ID of the original order" }
+      },
+      "required": ["id", "userId", "userName", "createdAt", "updatedAt", "status", "totalUsd", "totalBrl", "items"]
+    },
+    "Dataset": {
+      "title": "Dataset",
+      "description": "Metadata for an uploaded dataset",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique ID of the dataset" },
+        "userId": { "type": "string", "description": "ID of the user who uploaded" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Upload timestamp" },
+        "fileName": { "type": "string", "description": "Original file name" },
+        "rowCount": { "type": "number", "description": "Number of rows processed" }
+      },
+      "required": ["id", "userId", "createdAt", "fileName", "rowCount"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "A single product row from a dataset",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique ID" },
+        "datasetId": { "type": "string", "description": "ID of the parent dataset" },
+        "tipo": { "type": "string" },
+        "item": { "type": "string" },
+        "codigo": { "type": "string" },
+        "material": { "type": "string" },
+        "malha": { "type": "string" },
+        "fio": { "type": "string" },
+        "largura": { "type": "string" },
+        "kgM2": { "type": "number" },
+        "usdM2": { "type": "number" },
+        "estoque": { "type": "number" },
+        "emTransito": { "type": "number" },
+        "cotacao": { "type": "string" },
+        "po": { "type": "string" },
+        "producao": { "type": "string" },
+        "aguardando": { "type": "string" },
+        "notaFiscal": { "type": "string" },
+        "container": { "type": "string" },
+        "embarcado": { "type": "string" },
+        "transbordo": { "type": "string" },
+        "atracado": { "type": "string" },
+        "liberado": { "type": "string" },
+        "consumoAnoAtualDia": { "type": "number" },
+        "consumoAnoAnteriorDia": { "type": "number" },
+        "consumo24MesesDia": { "type": "number" },
+        "quantidadeTotal24Meses": { "type": "number" }
+      },
+      "required": ["id", "datasetId", "tipo", "item", "codigo", "material", "malha", "fio", "largura", "usdM2", "estoque", "emTransito", "consumo24MesesDia", "quantidadeTotal24Meses"]
+    }
+  },
+  "firestore": {
+    "settings/{userId}": {
+      "schema": { "$ref": "#/entities/Settings" },
+      "description": "User-specific settings"
+    },
+    "purchaseOrders/{orderId}": {
+      "schema": { "$ref": "#/entities/PurchaseOrder" },
+      "description": "Programmed purchase orders"
+    },
+    "datasets/{datasetId}": {
+      "schema": { "$ref": "#/entities/Dataset" },
+      "description": "Uploaded datasets metadata"
+    },
+    "datasets/{datasetId}/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Products belonging to a dataset"
+    }
+  }
+}

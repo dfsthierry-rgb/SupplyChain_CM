@@ -1,0 +1,176 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: settings
+    // Document ID: {userId}
+    // Fields:
+    //   - forecastMonths: number
+    //   - safetyMargin: number
+    //   - daysInMonth: number
+    //   - exchangeRate: number
+    //   - thresholdCritical: number
+    //   - thresholdAttention: number
+    //   - thresholdNormal: number
+    //   - updatedAt: string (ISO 8601)
+    //
+    // Collection: purchaseOrders
+    // Document ID: {orderId}
+    // Fields:
+    //   - id: string
+    //   - userId: string
+    //   - userName: string
+    //   - createdAt: string (ISO 8601)
+    //   - updatedAt: string (ISO 8601)
+    //   - status: string ('programmed', 'edited', 'cancelled')
+    //   - totalUsd: number
+    //   - totalBrl: number
+    //   - items: list of objects
+    //   - originalOrderId: string (optional)
+    //
+    // Collection: datasets
+    // Document ID: {datasetId}
+    // Fields:
+    //   - id: string
+    //   - userId: string
+    //   - createdAt: string (ISO 8601)
+    //   - fileName: string
+    //   - rowCount: number
+    //
+    // Collection: datasets/{datasetId}/products
+    // Document ID: {productId}
+    // Fields:
+    //   - id: string
+    //   - datasetId: string
+    //   - tipo: string
+    //   - item: string
+    //   ... (other product fields)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.userId;
+    }
+
+    function uidUnchanged() {
+      return !('userId' in request.resource.data) || request.resource.data.userId == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('userId' in request.resource.data) || request.resource.data.userId == resource.data.userId;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function isValidDateString(dateStr) {
+      return dateStr is string && dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$");
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+    function isValidSettings() {
+      return hasRequiredFields(['forecastMonths', 'safetyMargin', 'daysInMonth', 'exchangeRate', 'thresholdCritical', 'thresholdAttention', 'thresholdNormal', 'updatedAt']) &&
+             request.resource.data.forecastMonths is number && request.resource.data.forecastMonths > 0 &&
+             request.resource.data.safetyMargin is number && request.resource.data.safetyMargin >= 0 &&
+             request.resource.data.daysInMonth is number && request.resource.data.daysInMonth > 0 &&
+             request.resource.data.exchangeRate is number && request.resource.data.exchangeRate > 0 &&
+             request.resource.data.thresholdCritical is number && request.resource.data.thresholdCritical > 0 &&
+             request.resource.data.thresholdAttention is number && request.resource.data.thresholdAttention > request.resource.data.thresholdCritical &&
+             request.resource.data.thresholdNormal is number && request.resource.data.thresholdNormal > request.resource.data.thresholdAttention &&
+             isValidDateString(request.resource.data.updatedAt);
+    }
+
+    function isValidPurchaseOrder() {
+      return hasRequiredFields(['id', 'userId', 'userName', 'createdAt', 'updatedAt', 'status', 'totalUsd', 'totalBrl', 'items']) &&
+             request.resource.data.id is string && request.resource.data.id.size() > 0 && request.resource.data.id.size() < 100 &&
+             request.resource.data.userId is string && request.resource.data.userId == request.auth.uid &&
+             request.resource.data.userName is string && request.resource.data.userName.size() > 0 && request.resource.data.userName.size() < 100 &&
+             isValidDateString(request.resource.data.createdAt) &&
+             isValidDateString(request.resource.data.updatedAt) &&
+             request.resource.data.status in ['programmed', 'edited', 'cancelled'] &&
+             request.resource.data.totalUsd is number && request.resource.data.totalUsd >= 0 &&
+             request.resource.data.totalBrl is number && request.resource.data.totalBrl >= 0 &&
+             request.resource.data.items is list && request.resource.data.items.size() >= 0 && request.resource.data.items.size() <= 1000;
+    }
+
+    function isValidDataset() {
+      return hasRequiredFields(['id', 'userId', 'createdAt', 'fileName', 'rowCount']) &&
+             request.resource.data.id is string && request.resource.data.id.size() > 0 && request.resource.data.id.size() < 100 &&
+             request.resource.data.userId is string && request.resource.data.userId == request.auth.uid &&
+             isValidDateString(request.resource.data.createdAt) &&
+             request.resource.data.fileName is string && request.resource.data.fileName.size() > 0 && request.resource.data.fileName.size() < 255 &&
+             request.resource.data.rowCount is number && request.resource.data.rowCount >= 0;
+    }
+
+    function isValidProduct() {
+      return hasRequiredFields(['id', 'datasetId', 'tipo', 'item', 'codigo', 'material', 'malha', 'fio', 'largura', 'usdM2', 'estoque', 'emTransito', 'consumo24MesesDia', 'quantidadeTotal24Meses']) &&
+             request.resource.data.id is string && request.resource.data.id.size() > 0 && request.resource.data.id.size() < 100 &&
+             request.resource.data.datasetId is string && request.resource.data.datasetId.size() > 0 && request.resource.data.datasetId.size() < 100 &&
+             request.resource.data.tipo is string && request.resource.data.tipo.size() >= 0 && request.resource.data.tipo.size() < 100 &&
+             request.resource.data.item is string && request.resource.data.item.size() >= 0 && request.resource.data.item.size() < 255 &&
+             request.resource.data.codigo is string && request.resource.data.codigo.size() >= 0 && request.resource.data.codigo.size() < 100 &&
+             request.resource.data.material is string && request.resource.data.material.size() >= 0 && request.resource.data.material.size() < 100 &&
+             request.resource.data.malha is string && request.resource.data.malha.size() >= 0 && request.resource.data.malha.size() < 100 &&
+             request.resource.data.fio is string && request.resource.data.fio.size() >= 0 && request.resource.data.fio.size() < 100 &&
+             request.resource.data.largura is string && request.resource.data.largura.size() >= 0 && request.resource.data.largura.size() < 100 &&
+             request.resource.data.usdM2 is number && request.resource.data.usdM2 >= 0 &&
+             request.resource.data.estoque is number && request.resource.data.estoque >= 0 &&
+             request.resource.data.emTransito is number && request.resource.data.emTransito >= 0 &&
+             request.resource.data.consumo24MesesDia is number && request.resource.data.consumo24MesesDia >= 0 &&
+             request.resource.data.quantidadeTotal24Meses is number && request.resource.data.quantidadeTotal24Meses >= 0;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /settings/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidSettings();
+      allow update: if isOwner(userId) && isValidSettings();
+      allow delete: if isOwner(userId);
+    }
+
+    match /purchaseOrders/{orderId} {
+      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isAuthenticated() && isValidPurchaseOrder() && uidUnchanged();
+      allow update: if isAuthenticated() && isDocOwner() && isValidPurchaseOrder() && uidNotModified();
+      allow delete: if isAuthenticated() && isDocOwner();
+    }
+
+    match /datasets/{datasetId} {
+      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isAuthenticated() && isValidDataset() && uidUnchanged();
+      allow update: if isAuthenticated() && isDocOwner() && isValidDataset() && uidNotModified();
+      allow delete: if isAuthenticated() && isDocOwner();
+      
+      match /products/{productId} {
+        // Allow read if the user owns the parent dataset
+        allow read: if isAuthenticated() && get(/databases/$(database)/documents/datasets/$(datasetId)).data.userId == request.auth.uid;
+        // Allow create if the user owns the parent dataset
+        allow create: if isAuthenticated() && get(/databases/$(database)/documents/datasets/$(datasetId)).data.userId == request.auth.uid && isValidProduct();
+        // Allow update if the user owns the parent dataset
+        allow update: if isAuthenticated() && get(/databases/$(database)/documents/datasets/$(datasetId)).data.userId == request.auth.uid && isValidProduct();
+        allow delete: if isAuthenticated() && get(/databases/$(database)/documents/datasets/$(datasetId)).data.userId == request.auth.uid;
+      }
+    }
+  }
+}
