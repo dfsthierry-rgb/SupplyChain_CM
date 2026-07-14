@@ -113,9 +113,14 @@ export const Dashboard: React.FC = () => {
   // Filter options
   const [filterWithSuggestions, setFilterWithSuggestions] = useState(false);
 
+  // Pagination state
+  const [page, setPage] = useState(1);
+  const ITEMS_PER_PAGE = 50;
+
   // Clear expanded rows when search/filters change to maintain clean state
   useEffect(() => {
     setExpandedRows(new Set());
+    setPage(1);
   }, [searchTerm, statusFilter, statusFuturoFilter, tipoFilter, itemFilter, malhaFilter, fioFilter, materialFilter, filterWithSuggestions]);
 
   const toggleRow = (id: string) => {
@@ -342,6 +347,10 @@ export const Dashboard: React.FC = () => {
     { name: 'Normal', value: filteredProducts.filter(p => p.statusEstoqueAtual === 'Normal').length },
     { name: 'Excesso', value: filteredProducts.filter(p => p.statusEstoqueAtual === 'Excesso').length },
   ].filter(d => d.value > 0);
+
+  const paginatedProducts = useMemo(() => {
+    return filteredProducts.slice(0, page * ITEMS_PER_PAGE);
+  }, [filteredProducts, page]);
 
   if (!isDataLoaded) {
     return (
@@ -780,7 +789,7 @@ export const Dashboard: React.FC = () => {
               </tr>
             </thead>
             <tbody className="bg-white dark:bg-slate-800 divide-y divide-slate-100 dark:divide-slate-700/50">
-              {filteredProducts.map((product) => {
+              {paginatedProducts.map((product) => {
                 const isSelected = selectedForPurchase.has(product.id);
                 return (
                 <React.Fragment key={product.id}>
@@ -1051,6 +1060,16 @@ export const Dashboard: React.FC = () => {
               })}
             </tbody>
           </table>
+          {filteredProducts.length > paginatedProducts.length && (
+            <div className="p-4 border-t border-slate-200 dark:border-slate-700 flex justify-center bg-slate-50/50 dark:bg-slate-900/50">
+              <button
+                onClick={() => setPage(p => p + 1)}
+                className="px-6 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-xl text-sm font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors shadow-sm"
+              >
+                Mostrar Mais Resultados ({filteredProducts.length - paginatedProducts.length} restantes)
+              </button>
+            </div>
+          )}
         </div>
       </motion.div>
 
