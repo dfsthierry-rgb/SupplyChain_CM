@@ -294,12 +294,15 @@ export const Dashboard: React.FC = () => {
       const hasRelativo = product.originalProducts.some(p => p.relativo);
       const relativoValue = hasRelativo ? product.originalProducts.find(p => p.relativo)?.relativo : null;
 
+      const hasValidSpecs = Boolean(product.malha && product.fio && product.largura);
+
       const similar = currentProducts.filter(p => {
         if (relativoValue && p.relativo === relativoValue) {
           return p.malha !== product.malha || p.fio !== product.fio || p.largura !== product.largura || p.material !== product.material;
         }
 
         if (!relativoValue) {
+          if (!hasValidSpecs) return false;
           if (p.largura !== product.largura || p.material !== product.material) return false;
           
           const pMalhaNum = parseFloat(p.malha.replace(',', '.'));
@@ -308,6 +311,7 @@ export const Dashboard: React.FC = () => {
           const malhaDiff = Math.abs(pMalhaNum - malhaNum);
           const fioDiff = Math.abs(pFioNum - fioNum);
           
+          if (isNaN(malhaDiff) || isNaN(fioDiff)) return false;
           if (malhaDiff === 0 && fioDiff === 0) return false;
           
           return malhaDiff <= 1 && fioDiff <= 0.031;
@@ -316,6 +320,7 @@ export const Dashboard: React.FC = () => {
       });
 
       const differentMaterial = currentProducts.filter(p => {
+        if (!hasValidSpecs) return false;
         return p.malha === product.malha && 
                p.fio === product.fio && 
                p.largura === product.largura && 
