@@ -160,17 +160,8 @@ export const consolidateProducts = (products: Product[], settings: Settings): Co
       const giroSemCompra = (estoque + emTransito + emProducao) / consumoMedioMensal;
       
       if (giroSemCompra < settings.thresholdNormal) {
-        // Se estiver abaixo de Excesso, sugerimos compra baseada no forecast
-        let sugestao = consumoMedioMensal * settings.forecastMonths;
-        
-        // Verificamos se a sugestão vai gerar Excesso
-        const giroComCompra = (estoque + emTransito + emProducao + sugestao) / consumoMedioMensal;
-        
-        if (giroComCompra >= settings.thresholdNormal) {
-          // Se gerar excesso, limitamos para ficar no topo do Normal (um pouco abaixo do threshold)
-          sugestao = (settings.thresholdNormal - 0.1) * consumoMedioMensal - (estoque + emTransito + emProducao);
-        }
-        
+        // A sugestão deve ser a quantidade necessária para atingir o topo do status "Normal"
+        let sugestao = (settings.thresholdNormal - 0.1) * consumoMedioMensal - (estoque + emTransito + emProducao);
         quantidadeSugeridaCompra = Math.max(0, sugestao);
       }
     }

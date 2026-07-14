@@ -242,7 +242,7 @@ export const ProgramPurchaseModal: React.FC<ProgramPurchaseModalProps> = ({ onCl
           <div className="space-y-6">
             {itemsToBuy.map(product => {
               const targetQuantity = targetQuantities[product.id] || 0;
-              const suggestedQuantity = Math.round(product.consumoMedioMensal * (settings?.forecastMonths || 1));
+              const suggestedQuantity = Math.round(product.quantidadeSugeridaCompra || 0);
               const dists = distributions[product.id] || [];
               const currentTotal = dists.reduce((sum, d) => sum + d.quantity, 0);
               const isBalanced = currentTotal === targetQuantity;
@@ -253,7 +253,7 @@ export const ProgramPurchaseModal: React.FC<ProgramPurchaseModalProps> = ({ onCl
                     <div className="flex-1">
                       <h4 className="font-bold text-slate-900 dark:text-white">{product.item}</h4>
                       <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-1">M:{product.malha} F:{product.fio} L:{product.largura} | {product.material}</p>
-                      <p className="text-xs font-medium text-blue-600 dark:text-blue-400 mt-1">Sugestão do Sistema: {suggestedQuantity} m² (Consumo Médio Mensal: {Math.round(product.consumoMedioMensal)} x {settings?.forecastMonths || 1} meses)</p>
+                      <p className="text-xs font-medium text-blue-600 dark:text-blue-400 mt-1">Sugestão do Sistema: {suggestedQuantity} m² (Para atingir status Normal)</p>
                     </div>
                     <div className="flex items-center gap-4 bg-white dark:bg-slate-900 px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm w-full sm:w-auto">
                       <div className="flex-1 sm:flex-none">

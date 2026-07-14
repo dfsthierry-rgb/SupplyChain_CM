@@ -190,46 +190,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       let quantidadeSugeridaCompra = 0;
       
       if (p.consumoMedioMensal > 0) {
-        const giroSemCompra = (p.estoque + p.emTransito) / p.consumoMedioMensal;
+        const giroSemCompra = (p.estoque + p.emTransito + (p.emProducao || 0)) / p.consumoMedioMensal;
         
         if (giroSemCompra < settings.thresholdNormal) {
-          // Meta: atingir o topo do status Normal (logo abaixo de Excesso)
-          let targetGiro = Math.max(settings.forecastMonths, settings.thresholdNormal - 0.1);
-          // O usuário quer "colocar o correspondente para ficar em Status Futuro Normal, nunca em Excesso"
-          // O limite para não ser excesso é thresholdNormal.
-          const topOfNormal = settings.thresholdNormal - 0.1;
-          
-          let sugestao = 0;
-          
-          // Primeiro calcula a sugestão baseada no parametro
-          const sugestaoBase = p.consumoMedioMensal * settings.forecastMonths;
-          
-          // Verifica qual será o giro com a sugestão base
-          const giroComBase = (p.estoque + p.emTransito + sugestaoBase) / p.consumoMedioMensal;
-          
-          if (giroComBase >= settings.thresholdNormal) {
-            // Se passar de normal, limita para ficar normal
-            sugestao = topOfNormal * p.consumoMedioMensal - (p.estoque + p.emTransito);
-          } else if (giroComBase < settings.thresholdAttention) {
-             // Se ficar crítico/atenção, ele diz "colocar o correspondente para ficar normal"
-             // A base do normal é thresholdAttention
-             sugestao = settings.thresholdAttention * p.consumoMedioMensal - (p.estoque + p.emTransito);
-             
-             // Mas se ainda quiser ir pro topo:
-             // sugestao = topOfNormal * p.consumoMedioMensal - (p.estoque + p.emTransito);
-             // Vamos adotar o topo do normal para garantir
-             sugestao = topOfNormal * p.consumoMedioMensal - (p.estoque + p.emTransito);
-          } else {
-             // Fica dentro do normal, usamos a base
-             sugestao = sugestaoBase;
-          }
+          // A sugestão deve ser a quantidade necessária para atingir o topo do status "Normal"
+          let sugestao = (settings.thresholdNormal - 0.1) * p.consumoMedioMensal - (p.estoque + p.emTransito + (p.emProducao || 0));
           
           quantidadeSugeridaCompra = Math.max(0, sugestao);
         }
       }
 
       const giroEstoqueFuturo = p.consumoMedioMensal > 0 
-        ? (p.estoque + p.emTransito + quantidadeSugeridaCompra) / p.consumoMedioMensal 
+        ? (p.estoque + p.emTransito + (p.emProducao || 0) + quantidadeSugeridaCompra) / p.consumoMedioMensal 
         : Infinity;
         
       let statusEstoqueFuturo: 'Crítico' | 'Atenção' | 'Normal' | 'Excesso' = 'Excesso';
