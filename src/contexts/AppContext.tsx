@@ -4,6 +4,7 @@ import { useAuth } from './AuthContext';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
 import localforage from 'localforage';
+import { consolidateProducts } from '../utils/dataProcessing';
 
 interface AppContextType {
   settings: Settings | null;
@@ -19,6 +20,7 @@ interface AppContextType {
   removeFromCart: (index: number) => void;
   clearCart: () => void;
   isDataLoaded: boolean;
+  recalculateSuggestions: () => void;
 }
 
 const defaultSettings: Settings = {
@@ -55,12 +57,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     const loadLocalData = async () => {
       try {
-        const storedProducts = await localforage.getItem<Product[]>('currentProducts');
-        const storedConsolidated = await localforage.getItem<ConsolidatedProduct[]>('consolidatedProducts');
         const storedCart = await localforage.getItem<PurchaseOrderItem[]>('cartItems');
-
-        if (storedProducts) setCurrentProducts(storedProducts);
-        if (storedConsolidated) setConsolidatedProducts(storedConsolidated);
         if (storedCart) setCartItems(storedCart);
       } catch (error) {
         console.error('Error loading data from localforage:', error);
@@ -72,18 +69,42 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     loadLocalData();
   }, []);
 
-  // Save data to localforage when it changes
+  // Sync Products globally
   useEffect(() => {
-    if (isDataLoaded) {
-      localforage.setItem('currentProducts', currentProducts).catch(console.error);
-    }
-  }, [currentProducts, isDataLoaded]);
+    if (!user || !settings) return; // Need settings to consolidate
 
-  useEffect(() => {
-    if (isDataLoaded) {
-      localforage.setItem('consolidatedProducts', consolidatedProducts).catch(console.error);
-    }
-  }, [consolidatedProducts, isDataLoaded]);
+    let isMounted = true;
+    const datasetRef = doc(db, 'datasets', 'latest');
+    
+    const unsubscribe = onSnapshot(datasetRef, async (docSnap) => {
+      if (docSnap.exists() && isMounted) {
+        const data = docSnap.data();
+        const chunksCount = data.chunksCount || 0;
+        
+        let allProducts: Product[] = [];
+        try {
+          for (let i = 0; i < chunksCount; i++) {
+            const chunkDoc = await getDoc(doc(db, 'datasetChunks', `latest_${i}`));
+            if (chunkDoc.exists()) {
+               allProducts = [...allProducts, ...JSON.parse(chunkDoc.data().data)];
+            }
+          }
+          
+          if (allProducts.length > 0 && isMounted) {
+              setCurrentProducts(allProducts);
+              setConsolidatedProducts(consolidateProducts(allProducts, settings));
+          }
+        } catch(err) {
+          console.error("Error fetching dataset chunks", err);
+        }
+      }
+    });
+
+    return () => {
+      isMounted = false;
+      unsubscribe();
+    };
+  }, [user, settings?.updatedAt]); // Re-run if settings changed to update consolidation
 
   useEffect(() => {
     if (isDataLoaded) {
@@ -109,7 +130,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return;
     }
 
-    const settingsRef = doc(db, 'settings', user.uid);
+    const settingsRef = doc(db, 'settings', 'global');
     
     const unsubscribe = onSnapshot(settingsRef, (docSnap) => {
       if (docSnap.exists()) {
@@ -117,11 +138,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       } else {
         // Create default settings
         setDoc(settingsRef, defaultSettings).catch(err => {
-          handleFirestoreError(err, OperationType.CREATE, `settings/${user.uid}`);
+          handleFirestoreError(err, OperationType.CREATE, `settings/global`);
         });
       }
     }, (error) => {
-      handleFirestoreError(error, OperationType.GET, `settings/${user.uid}`);
+      handleFirestoreError(error, OperationType.GET, `settings/global`);
     });
 
     return () => unsubscribe();
@@ -131,9 +152,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!user || !settings) return;
     const updated = { ...settings, ...newSettings, updatedAt: new Date().toISOString() };
     try {
-      await setDoc(doc(db, 'settings', user.uid), updated);
+      await setDoc(doc(db, 'settings', 'global'), updated);
     } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, `settings/${user.uid}`);
+      handleFirestoreError(error, OperationType.UPDATE, `settings/global`);
     }
   };
 
@@ -162,6 +183,69 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }));
   };
 
+  const recalculateSuggestions = () => {
+    if (!settings) return;
+
+    setConsolidatedProducts(prev => prev.map(p => {
+      let quantidadeSugeridaCompra = 0;
+      
+      if (p.consumoMedioMensal > 0) {
+        const giroSemCompra = (p.estoque + p.emTransito) / p.consumoMedioMensal;
+        
+        if (giroSemCompra < settings.thresholdNormal) {
+          // Meta: atingir o topo do status Normal (logo abaixo de Excesso)
+          let targetGiro = Math.max(settings.forecastMonths, settings.thresholdNormal - 0.1);
+          // O usuário quer "colocar o correspondente para ficar em Status Futuro Normal, nunca em Excesso"
+          // O limite para não ser excesso é thresholdNormal.
+          const topOfNormal = settings.thresholdNormal - 0.1;
+          
+          let sugestao = 0;
+          
+          // Primeiro calcula a sugestão baseada no parametro
+          const sugestaoBase = p.consumoMedioMensal * settings.forecastMonths;
+          
+          // Verifica qual será o giro com a sugestão base
+          const giroComBase = (p.estoque + p.emTransito + sugestaoBase) / p.consumoMedioMensal;
+          
+          if (giroComBase >= settings.thresholdNormal) {
+            // Se passar de normal, limita para ficar normal
+            sugestao = topOfNormal * p.consumoMedioMensal - (p.estoque + p.emTransito);
+          } else if (giroComBase < settings.thresholdAttention) {
+             // Se ficar crítico/atenção, ele diz "colocar o correspondente para ficar normal"
+             // A base do normal é thresholdAttention
+             sugestao = settings.thresholdAttention * p.consumoMedioMensal - (p.estoque + p.emTransito);
+             
+             // Mas se ainda quiser ir pro topo:
+             // sugestao = topOfNormal * p.consumoMedioMensal - (p.estoque + p.emTransito);
+             // Vamos adotar o topo do normal para garantir
+             sugestao = topOfNormal * p.consumoMedioMensal - (p.estoque + p.emTransito);
+          } else {
+             // Fica dentro do normal, usamos a base
+             sugestao = sugestaoBase;
+          }
+          
+          quantidadeSugeridaCompra = Math.max(0, sugestao);
+        }
+      }
+
+      const giroEstoqueFuturo = p.consumoMedioMensal > 0 
+        ? (p.estoque + p.emTransito + quantidadeSugeridaCompra) / p.consumoMedioMensal 
+        : Infinity;
+        
+      let statusEstoqueFuturo: 'Crítico' | 'Atenção' | 'Normal' | 'Excesso' = 'Excesso';
+      if (giroEstoqueFuturo < settings.thresholdCritical) statusEstoqueFuturo = 'Crítico';
+      else if (giroEstoqueFuturo < settings.thresholdAttention) statusEstoqueFuturo = 'Atenção';
+      else if (giroEstoqueFuturo < settings.thresholdNormal) statusEstoqueFuturo = 'Normal';
+
+      return {
+        ...p,
+        quantidadeSugeridaCompra,
+        giroEstoqueFuturo,
+        statusEstoqueFuturo
+      };
+    }));
+  };
+
   return (
     <AppContext.Provider value={{
       settings,
@@ -176,7 +260,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       addToCart,
       removeFromCart,
       clearCart,
-      isDataLoaded
+      isDataLoaded,
+      recalculateSuggestions
     }}>
       {children}
     </AppContext.Provider>

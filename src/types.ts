@@ -17,33 +17,57 @@ export interface Settings {
 }
 
 export interface RawProduct {
-  TIPO: string;
-  ITEM: string;
-  CÓDIGO: string;
-  MATERIAL: string;
-  MALHA: string;
-  FIO: string;
-  LARGURA: string;
-  'kg/m²': number;
-  'USD/m²': number;
-  ESTOQUE: number;
-  'EM TRÂNSITO': number;
-  COTAÇÃO: string;
-  PO: string;
-  PRODUÇÃO: string;
-  AGUARDANDO: string;
-  'NOTA FISCAL': string;
-  CONTAINER: string;
-  EMBARCADO: string;
-  TRANSBORDO: string;
-  ATRACADO: string;
-  LIBERADO: string;
-  'CONSUMO ANO ATUAL POR DIA': number;
-  'CONSUMO ANO ANTERIOS POR DIA': number;
-  'CONSUMO EM 24 MESES POR DIA': number;
-  'QUANTIDADE TOTAL EM 24 MESES': number;
+  TIPO?: string;
+  ITEM?: string;
+  'Item'?: string;
+  CÓDIGO?: string;
+  'Código'?: string;
+  MATERIAL?: string;
+  MALHA?: string;
+  Malha?: string;
+  FIO?: string;
+  Fio?: string;
+  LARGURA?: string;
+  Largura?: string;
+  'kg/m²'?: number;
+  'USD/m²'?: number;
+  ESTOQUE?: number;
+  Estoque?: number;
+  'EM TRÂNSITO'?: number;
+  'Em Trânsito (total)'?: number;
+  'Em Produção (total)'?: number;
+  COTAÇÃO?: string | number;
+  Cotado?: string | number;
+  PO?: string | number;
+  'PO Comprado'?: string | number;
+  PRODUÇÃO?: string | number;
+  'Em Produção (PO)'?: string | number;
+  AGUARDANDO?: string | number;
+  Aguardando?: string | number;
+  'NOTA FISCAL'?: string | number;
+  'Inserido em Invoice'?: string | number;
+  CONTAINER?: string | number;
+  'Inserido em Container'?: string | number;
+  EMBARCADO?: string | number;
+  Embarcado?: string | number;
+  TRANSBORDO?: string | number;
+  'Em Transbordo'?: string | number;
+  ATRACADO?: string | number;
+  'Atracado Brasil'?: string | number;
+  LIBERADO?: string | number;
+  Liberado?: string | number;
+  'CONSUMO ANO ATUAL POR DIA'?: number;
+  'Consumo Médio (Ano Atual)'?: number;
+  'CONSUMO ANO ANTERIOS POR DIA'?: number;
+  'Consumo Médio (Ano Anterior)'?: number;
+  'CONSUMO EM 24 MESES POR DIA'?: number;
+  'Consumo Médio (24m)'?: number;
+  'QUANTIDADE TOTAL EM 24 MESES'?: number;
   RELATIVO?: string;
   GRUPO?: string;
+  'Classe ABC'?: string;
+  'Sub-Classe ABC'?: string;
+  'Sub-classe ABC'?: string;
 }
 
 export interface Product {
@@ -60,6 +84,7 @@ export interface Product {
   usdM2: number;
   estoque: number;
   emTransito: number;
+  emProducao: number;
   cotacao: string;
   po: string;
   producao: string;
@@ -75,6 +100,8 @@ export interface Product {
   consumo24MesesDia: number;
   quantidadeTotal24Meses: number;
   relativo: string;
+  classeAbc: string;
+  subClasseAbc: string;
 }
 
 export interface ConsolidatedProduct {
@@ -89,8 +116,11 @@ export interface ConsolidatedProduct {
   usdM2: number; // weighted average or simple average
   estoque: number;
   emTransito: number;
+  emProducao: number;
   consumo24MesesDia: number;
   quantidadeTotal24Meses: number;
+  classeAbc: string;
+  subClasseAbc: string;
   
   // Derived fields
   consumoMedioMensal: number;

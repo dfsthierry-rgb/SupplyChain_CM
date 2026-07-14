@@ -1,16 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { db, handleFirestoreError, OperationType } from '../firebase';
-import { collection, query, where, orderBy, getDocs, doc, updateDoc } from 'firebase/firestore';
+import { collection, query, where, orderBy, getDocs, doc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { PurchaseOrder } from '../types';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { FileText, Download, FileSpreadsheet, Eye, X, Edit2 } from 'lucide-react';
+import { FileText, Download, FileSpreadsheet, Eye, X, Edit2, Trash2, AlertTriangle } from 'lucide-react';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import * as XLSX from 'xlsx';
 import { EditPurchaseModal } from '../components/EditPurchaseModal';
-import { motion } from 'motion/react';
+import { motion, AnimatePresence } from 'motion/react';
 
 export const History: React.FC = () => {
   const { user } = useAuth();
@@ -18,13 +18,13 @@ export const History: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [selectedOrder, setSelectedOrder] = useState<PurchaseOrder | null>(null);
   const [editingOrder, setEditingOrder] = useState<PurchaseOrder | null>(null);
+  const [deletingOrder, setDeletingOrder] = useState<PurchaseOrder | null>(null);
 
   const fetchOrders = async () => {
     if (!user) return;
     try {
       const q = query(
         collection(db, 'purchaseOrders'),
-        where('userId', '==', user.uid),
         orderBy('createdAt', 'desc')
       );
       const snapshot = await getDocs(q);
@@ -34,6 +34,17 @@ export const History: React.FC = () => {
       handleFirestoreError(error, OperationType.LIST, 'purchaseOrders');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!deletingOrder) return;
+    try {
+      await deleteDoc(doc(db, 'purchaseOrders', deletingOrder.id));
+      setOrders(prev => prev.filter(o => o.id !== deletingOrder.id));
+      setDeletingOrder(null);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `purchaseOrders/${deletingOrder.id}`);
     }
   };
 
@@ -123,13 +134,13 @@ export const History: React.FC = () => {
     hidden: { opacity: 0 },
     show: {
       opacity: 1,
-      transition: { staggerChildren: 0.1 }
+      transition: { staggerChildren: 0.05 }
     }
   };
 
   const itemVariants = {
     hidden: { opacity: 0, y: 10 },
-    show: { opacity: 1, y: 0, transition: { type: "spring", stiffness: 300, damping: 24 } }
+    show: { opacity: 1, y: 0, transition: { type: "tween", duration: 0.2, ease: "easeOut" } }
   };
 
   return (
@@ -229,6 +240,13 @@ export const History: React.FC = () => {
                             <Edit2 className="w-4 h-4" />
                           </button>
                         )}
+                        <button 
+                          onClick={() => setDeletingOrder(order)}
+                          className="text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400 transition-colors p-1.5 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg"
+                          title="Excluir Compra"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -238,6 +256,42 @@ export const History: React.FC = () => {
           </div>
         </motion.div>
       )}
+
+      {/* Delete Confirmation Modal */}
+      <AnimatePresence>
+        {deletingOrder && (
+          <div className="fixed inset-0 z-[60] overflow-y-auto bg-slate-900/40 dark:bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-6 text-center border border-slate-100 dark:border-slate-700"
+            >
+              <div className="w-16 h-16 bg-red-100 dark:bg-red-900/30 rounded-full flex items-center justify-center mx-auto mb-4">
+                <AlertTriangle className="w-8 h-8 text-red-600 dark:text-red-400" />
+              </div>
+              <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">Excluir Programação</h3>
+              <p className="text-slate-500 dark:text-slate-400 mb-6">
+                Tem certeza que deseja excluir a programação <strong>{format(new Date(deletingOrder.createdAt), "dd/MM/yyyy 'às' HH:mm")}</strong>? Esta ação não pode ser desfeita.
+              </p>
+              <div className="flex gap-3 justify-center">
+                <button
+                  onClick={() => setDeletingOrder(null)}
+                  className="px-4 py-2 text-slate-600 dark:text-slate-300 font-medium hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-colors"
+                >
+                  Cancelar
+                </button>
+                <button
+                  onClick={handleDelete}
+                  className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl transition-colors shadow-sm"
+                >
+                  Sim, Excluir
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
 
       {/* Details Modal */}
       {selectedOrder && (

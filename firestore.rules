@@ -142,35 +142,39 @@ service cloud.firestore {
     // Rules
     // ===============================================================
 
-    match /settings/{userId} {
-      allow read: if isOwner(userId);
-      allow create: if isOwner(userId) && isValidSettings();
-      allow update: if isOwner(userId) && isValidSettings();
-      allow delete: if isOwner(userId);
+    match /settings/{docId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidSettings();
+      allow update: if isAuthenticated() && isValidSettings();
+      allow delete: if isAuthenticated();
     }
 
     match /purchaseOrders/{orderId} {
-      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
-      allow create: if isAuthenticated() && isValidPurchaseOrder() && uidUnchanged();
-      allow update: if isAuthenticated() && isDocOwner() && isValidPurchaseOrder() && uidNotModified();
-      allow delete: if isAuthenticated() && isDocOwner();
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated();
+      allow delete: if isAuthenticated();
     }
 
     match /datasets/{datasetId} {
-      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
-      allow create: if isAuthenticated() && isValidDataset() && uidUnchanged();
-      allow update: if isAuthenticated() && isDocOwner() && isValidDataset() && uidNotModified();
-      allow delete: if isAuthenticated() && isDocOwner();
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated();
+      allow delete: if isAuthenticated();
       
       match /products/{productId} {
-        // Allow read if the user owns the parent dataset
-        allow read: if isAuthenticated() && get(/databases/$(database)/documents/datasets/$(datasetId)).data.userId == request.auth.uid;
-        // Allow create if the user owns the parent dataset
-        allow create: if isAuthenticated() && get(/databases/$(database)/documents/datasets/$(datasetId)).data.userId == request.auth.uid && isValidProduct();
-        // Allow update if the user owns the parent dataset
-        allow update: if isAuthenticated() && get(/databases/$(database)/documents/datasets/$(datasetId)).data.userId == request.auth.uid && isValidProduct();
-        allow delete: if isAuthenticated() && get(/databases/$(database)/documents/datasets/$(datasetId)).data.userId == request.auth.uid;
+        allow read: if isAuthenticated();
+        allow create: if isAuthenticated();
+        allow update: if isAuthenticated();
+        allow delete: if isAuthenticated();
       }
+    }
+
+    match /datasetChunks/{chunkId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated();
+      allow delete: if isAuthenticated();
     }
   }
 }

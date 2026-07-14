@@ -34,20 +34,17 @@ export const ProgramPurchaseModal: React.FC<ProgramPurchaseModalProps> = ({ onCl
 
   // Filter products that have a suggested quantity > 0 and are selected (if any are selected)
   const itemsToBuy = useMemo(() => {
-    let items = consolidatedProducts.filter(p => p.quantidadeSugeridaCompra > 0);
     if (selectedIds && selectedIds.size > 0) {
-      items = items.filter(p => selectedIds.has(p.id));
+      return consolidatedProducts.filter(p => selectedIds.has(p.id));
     }
-    return items;
+    return consolidatedProducts.filter(p => p.quantidadeSugeridaCompra > 0);
   }, [consolidatedProducts, selectedIds]);
 
   // State to hold the target purchase quantity for each consolidated product
   const [targetQuantities, setTargetQuantities] = useState<Record<string, number>>(() => {
     const initial: Record<string, number> = {};
     itemsToBuy.forEach(p => {
-      // Calculation: Consumo Mês x numero de meses que está em parâmetros de compras
-      const calculatedSuggestion = Math.round(p.consumoMedioMensal * (settings?.forecastMonths || 1));
-      initial[p.id] = calculatedSuggestion;
+      initial[p.id] = Math.round(p.quantidadeSugeridaCompra);
     });
     return initial;
   });
@@ -60,10 +57,9 @@ export const ProgramPurchaseModal: React.FC<ProgramPurchaseModalProps> = ({ onCl
       // Create a row for each original product
       // Assign the total suggested quantity to the first one, and 0 to the rest
       if (p.originalProducts.length > 0) {
-        const calculatedSuggestion = Math.round(p.consumoMedioMensal * (settings?.forecastMonths || 1));
         initial[p.id] = p.originalProducts.map((op, index) => ({
           code: op.codigo,
-          quantity: index === 0 ? calculatedSuggestion : 0
+          quantity: index === 0 ? Math.round(p.quantidadeSugeridaCompra) : 0
         }));
       } else {
         initial[p.id] = [];
@@ -134,12 +130,6 @@ export const ProgramPurchaseModal: React.FC<ProgramPurchaseModalProps> = ({ onCl
   const validateDistributions = () => {
     for (const product of itemsToBuy) {
       const dists = distributions[product.id] || [];
-      const totalDistributed = dists.reduce((sum, d) => sum + d.quantity, 0);
-      const target = targetQuantities[product.id] || 0;
-      
-      if (totalDistributed !== target) {
-        return `A quantidade distribuída para "${product.item}" (${totalDistributed}) não bate com o valor de compra (${target}).`;
-      }
       
       if (dists.some(d => !d.code)) {
         return `Todos os itens de "${product.item}" devem ter um código SILÓGICA selecionado.`;

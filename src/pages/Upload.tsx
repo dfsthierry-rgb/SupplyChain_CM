@@ -80,27 +80,58 @@ export const Upload: React.FC = () => {
       
       // Basic validation of required columns
       const firstRow = rawData[0];
-      const requiredColumns = ['TIPO', 'ITEM', 'CÓDIGO', 'MATERIAL', 'MALHA', 'FIO', 'LARGURA', 'ESTOQUE'];
-      const missingColumns = requiredColumns.filter(col => !(col in firstRow));
+      const requiredColumnsGroups = [
+        ['TIPO'],
+        ['ITEM', 'Item'],
+        ['CÓDIGO', 'Código'],
+        ['MATERIAL'],
+        ['MALHA', 'Malha'],
+        ['FIO', 'Fio'],
+        ['LARGURA', 'Largura'],
+        ['ESTOQUE', 'Estoque']
+      ];
       
-      if (missingColumns.length > 0) {
-        throw new Error(`Colunas obrigatórias ausentes: ${missingColumns.join(', ')}`);
+      const missingGroups = requiredColumnsGroups.filter(
+        group => !group.some(col => col in firstRow)
+      );
+      
+      if (missingGroups.length > 0) {
+        const missingLabels = missingGroups.map(g => g[0]);
+        throw new Error(`Colunas obrigatórias ausentes: ${missingLabels.join(', ')}`);
       }
 
       const datasetId = uuidv4();
       const products = processProducts(rawData, datasetId);
       const consolidated = consolidateProducts(products, settings);
       
+      const batch = writeBatch(db);
+      
+      const CHUNK_SIZE = 500;
+      const chunks = [];
+      for (let i = 0; i < products.length; i += CHUNK_SIZE) {
+        chunks.push(products.slice(i, i + CHUNK_SIZE));
+      }
+
       // Save metadata to Firestore
-      const datasetRef = doc(db, 'datasets', datasetId);
-      await setDoc(datasetRef, {
+      const datasetRef = doc(db, 'datasets', 'latest');
+      batch.set(datasetRef, {
         id: datasetId,
         userId: user.uid,
         createdAt: new Date().toISOString(),
         fileName: file.name,
-        rowCount: products.length
-      }).catch(err => {
-        handleFirestoreError(err, OperationType.CREATE, `datasets/${datasetId}`);
+        rowCount: products.length,
+        chunksCount: chunks.length
+      });
+
+      chunks.forEach((chunk, index) => {
+        batch.set(doc(db, 'datasetChunks', `latest_${index}`), {
+          index,
+          data: JSON.stringify(chunk)
+        });
+      });
+
+      await batch.commit().catch(err => {
+        handleFirestoreError(err, OperationType.CREATE, `datasets/latest`);
       });
 
       // Update context

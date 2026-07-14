@@ -1,5 +1,5 @@
 {
   "name": "Supply Chain Generator",
-  "description": "",
+  "description": "Uma ferramenta de consolidação e gestão de compras e níveis de estoque da cadeia de suprimentos.",
   "requestFramePermissions": []
 }
