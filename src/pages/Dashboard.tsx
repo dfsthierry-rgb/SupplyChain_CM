@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, memo, useCallback } from 'react';
 import { useApp } from '../contexts/AppContext';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
@@ -13,6 +13,7 @@ import { twMerge } from 'tailwind-merge';
 import { ConsolidatedProduct, Product } from '../types';
 import { ProgramPurchaseModal } from '../components/ProgramPurchaseModal';
 import { CartModal } from '../components/CartModal';
+import { ProductRow } from '../components/ProductRow';
 import { motion } from 'motion/react';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -20,11 +21,11 @@ import * as XLSX from 'xlsx';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
-function cn(...inputs: ClassValue[]) {
+export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-const STATUS_COLORS = {
+export const STATUS_COLORS = {
   'Crítico': 'bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-400 border-red-200 dark:border-red-800',
   'Atenção': 'bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800',
   'Normal': 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800',
@@ -86,87 +87,7 @@ const CustomTooltip = ({ active, payload }: any) => {
   return null;
 };
 
-export const Dashboard: React.FC = () => {
-  const { consolidatedProducts, currentProducts, updateConsolidatedProductQuantity, settings, cartItems, isDataLoaded, recalculateSuggestions } = useApp();
-  const navigate = useNavigate();
-  
-  const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState<string>('Todos');
-  const [statusFuturoFilter, setStatusFuturoFilter] = useState<string>('Todos');
-  const [tipoFilter, setTipoFilter] = useState<string>('Ambos');
-  const [itemFilter, setItemFilter] = useState<string>('');
-  const [malhaFilter, setMalhaFilter] = useState<string>('Todos');
-  const [fioFilter, setFioFilter] = useState<string>('Todos');
-  const [materialFilter, setMaterialFilter] = useState<string>('Todos');
-  const [sortConfig, setSortConfig] = useState<{ key: keyof ConsolidatedProduct; direction: 'asc' | 'desc' } | null>(null);
-  
-  // Programming Modal state
-  const [isProgramModalOpen, setIsProgramModalOpen] = useState(false);
-  const [isCartModalOpen, setIsCartModalOpen] = useState(false);
-
-  // Expandable rows state
-  const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
-  
-  // Selected for purchase
-  const [selectedForPurchase, setSelectedForPurchase] = useState<Set<string>>(new Set());
-
-  // Filter options
-  const [filterWithSuggestions, setFilterWithSuggestions] = useState(false);
-
-  // Pagination state
-  const [page, setPage] = useState(1);
-  const ITEMS_PER_PAGE = 50;
-
-  // Clear expanded rows when search/filters change to maintain clean state
-  useEffect(() => {
-    setExpandedRows(new Set());
-    setPage(1);
-  }, [searchTerm, statusFilter, statusFuturoFilter, tipoFilter, itemFilter, malhaFilter, fioFilter, materialFilter, filterWithSuggestions]);
-
-  const toggleRow = (id: string) => {
-    const newExpanded = new Set(expandedRows);
-    if (newExpanded.has(id)) {
-      newExpanded.delete(id);
-    } else {
-      newExpanded.add(id);
-    }
-    setExpandedRows(newExpanded);
-  };
-  
-  const toggleExpandAll = () => {
-    if (expandedRows.size === filteredProducts.length) {
-      setExpandedRows(new Set());
-    } else {
-      setExpandedRows(new Set(filteredProducts.map(p => p.id)));
-    }
-  };
-
-  const togglePurchaseSelection = (id: string) => {
-    const newSelected = new Set(selectedForPurchase);
-    if (newSelected.has(id)) {
-      newSelected.delete(id);
-    } else {
-      newSelected.add(id);
-    }
-    setSelectedForPurchase(newSelected);
-  };
-
-  const selectAllForPurchase = () => {
-    if (selectedForPurchase.size === filteredProducts.length) {
-      setSelectedForPurchase(new Set());
-    } else {
-      setSelectedForPurchase(new Set(filteredProducts.map(p => p.id)));
-    }
-  };
-
-  const selectSuggestedForPurchase = () => {
-    const suggestedIds = filteredProducts
-      .filter(p => p.quantidadeSugeridaCompra > 0)
-      .map(p => p.id);
-    setSelectedForPurchase(new Set(suggestedIds));
-  };
-
-  const getTransitStages = (product: ConsolidatedProduct | Product) => {
+export const getTransitStages = (product: ConsolidatedProduct | Product) => {
     const stages = new Set<string>();
     const productsToCheck = 'originalProducts' in product ? product.originalProducts : [product];
     
@@ -191,6 +112,105 @@ export const Dashboard: React.FC = () => {
     return Array.from(stages).join(' | ');
   };
 
+export const Dashboard: React.FC = () => {
+  const { consolidatedProducts, currentProducts, updateConsolidatedProductQuantity, settings, cartItems, isDataLoaded, recalculateSuggestions } = useApp();
+  const navigate = useNavigate();
+  
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState<string>('Todos');
+  const [statusFuturoFilter, setStatusFuturoFilter] = useState<string>('Todos');
+  const [tipoFilter, setTipoFilter] = useState<string>('Ambos');
+  const [itemFilter, setItemFilter] = useState<string>('');
+  const [malhaFilter, setMalhaFilter] = useState<string>('Todos');
+  const [fioFilter, setFioFilter] = useState<string>('Todos');
+  const [materialFilter, setMaterialFilter] = useState<string>('Todos');
+  const [classeAbcFilter, setClasseAbcFilter] = useState<string>('Todos');
+  const [subClasseAbcFilter, setSubClasseAbcFilter] = useState<string>('Todos');
+  const [sortConfig, setSortConfig] = useState<{ key: keyof ConsolidatedProduct; direction: 'asc' | 'desc' } | null>(null);
+  
+  // Programming Modal state
+  const [isProgramModalOpen, setIsProgramModalOpen] = useState(false);
+  const [isCartModalOpen, setIsCartModalOpen] = useState(false);
+
+  // Expandable rows state
+  const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
+  
+  // Selected for purchase
+  const [selectedForPurchase, setSelectedForPurchase] = useState<Set<string>>(new Set());
+
+  // Filter options
+  const [filterWithSuggestions, setFilterWithSuggestions] = useState(false);
+
+  // Pagination state
+  const [page, setPage] = useState(1);
+  const ITEMS_PER_PAGE = 50;
+
+  // Clear expanded rows when search/filters change to maintain clean state
+  useEffect(() => {
+    setExpandedRows(new Set());
+    setPage(1);
+  }, [searchTerm, statusFilter, statusFuturoFilter, tipoFilter, itemFilter, malhaFilter, fioFilter, materialFilter, classeAbcFilter, subClasseAbcFilter, filterWithSuggestions]);
+
+  const toggleRow = useCallback((id: string) => {
+    setExpandedRows(prev => {
+      const newExpanded = new Set(prev);
+      if (newExpanded.has(id)) {
+        newExpanded.delete(id);
+      } else {
+        newExpanded.add(id);
+      }
+      return newExpanded;
+    });
+  }, []);
+  
+  const toggleExpandAll = () => {
+    if (expandedRows.size === filteredProducts.length) {
+      setExpandedRows(new Set());
+    } else {
+      setExpandedRows(new Set(filteredProducts.map(p => p.id)));
+    }
+  };
+
+  const togglePurchaseSelection = useCallback((id: string) => {
+    setSelectedForPurchase(prev => {
+      const newSelected = new Set(prev);
+      if (newSelected.has(id)) {
+        newSelected.delete(id);
+      } else {
+        newSelected.add(id);
+      }
+      return newSelected;
+    });
+  }, []);
+
+  const handleQuantityChange = useCallback((id: string, value: string) => {
+    const numValue = parseFloat(value);
+    if (!isNaN(numValue) && numValue >= 0) {
+      updateConsolidatedProductQuantity(id, numValue);
+    }
+  }, [updateConsolidatedProductQuantity]);
+
+  const handleProgramPurchase = useCallback((id: string) => {
+    setSelectedForPurchase(new Set([id]));
+    setIsProgramModalOpen(true);
+  }, []);
+
+  const selectAllForPurchase = () => {
+    if (selectedForPurchase.size === filteredProducts.length) {
+      setSelectedForPurchase(new Set());
+    } else {
+      setSelectedForPurchase(new Set(filteredProducts.map(p => p.id)));
+    }
+  };
+
+  const selectSuggestedForPurchase = () => {
+    const suggestedIds = filteredProducts
+      .filter(p => p.quantidadeSugeridaCompra > 0)
+      .map(p => p.id);
+    setSelectedForPurchase(new Set(suggestedIds));
+  };
+
+  
   // KPIs
   const totalLoadedItems = currentProducts.length;
   const totalConsolidatedItems = consolidatedProducts.length;
@@ -232,6 +252,14 @@ export const Dashboard: React.FC = () => {
       result = result.filter(p => p.material === materialFilter);
     }
 
+    if (classeAbcFilter !== 'Todos') {
+      result = result.filter(p => p.classeAbc === classeAbcFilter);
+    }
+
+    if (subClasseAbcFilter !== 'Todos') {
+      result = result.filter(p => p.subClasseAbc === subClasseAbcFilter);
+    }
+
     if (searchTerm) {
       const lowerTerm = searchTerm.toLowerCase();
       result = result.filter(p => 
@@ -267,12 +295,16 @@ export const Dashboard: React.FC = () => {
     const malhas = new Set<string>();
     const fios = new Set<string>();
     const materiais = new Set<string>();
+    const classesAbc = new Set<string>();
+    const subClassesAbc = new Set<string>();
 
     if (consolidatedProducts) {
       consolidatedProducts.forEach(p => {
-        if (p.malha) malhas.add(p.malha);
-        if (p.fio) fios.add(p.fio);
-        if (p.material) materiais.add(p.material);
+        if (p.malha && p.malha !== 'Vários') malhas.add(p.malha);
+        if (p.fio && p.fio !== 'Vários') fios.add(p.fio);
+        if (p.material && p.material !== 'Vários') materiais.add(p.material);
+        if (p.classeAbc) classesAbc.add(p.classeAbc);
+        if (p.subClasseAbc) subClassesAbc.add(p.subClasseAbc);
       });
     }
 
@@ -280,6 +312,8 @@ export const Dashboard: React.FC = () => {
       malhas: Array.from(malhas).sort(),
       fios: Array.from(fios).sort(),
       materiais: Array.from(materiais).sort(),
+      classesAbc: Array.from(classesAbc).sort(),
+      subClassesAbc: Array.from(subClassesAbc).sort(),
     };
   }, [consolidatedProducts]);
 
@@ -396,13 +430,6 @@ export const Dashboard: React.FC = () => {
     return new Intl.NumberFormat('pt-BR', { style: 'currency', currency }).format(value);
   };
 
-  const handleQuantityChange = (id: string, value: string) => {
-    const numValue = parseFloat(value);
-    if (!isNaN(numValue) && numValue >= 0) {
-      updateConsolidatedProductQuantity(id, numValue);
-    }
-  };
-
   const generatePDF = () => {
     const doc = new jsPDF('landscape');
     
@@ -412,17 +439,19 @@ export const Dashboard: React.FC = () => {
     doc.setFontSize(10);
     doc.text(`Gerado em: ${format(new Date(), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })}`, 14, 22);
 
-    const tableColumn = ["Item", "Tipo", "Malha", "Material", "Classe", "Sub", "Estoque", "Trânsito", "Produção", "Etapas Trânsito", "Consumo (M/Mês)", "Giro Atual", "Status Atual", "Sugestão Compra", "Status Futuro"];
+    const tableColumn = ["Item", "Tipo", "Malha", "Fio", "Material", "Classe", "Sub", "Estoque", "Trânsito", "Produção", "Cotação", "Etapas Trânsito", "Consumo (M/Mês)", "Giro Atual", "Status Atual", "Sugestão Compra", "Status Futuro"];
     const tableRows = filteredProducts.map(product => [
       product.item,
       product.tipo,
       product.malha,
+      product.fio,
       product.material,
       product.classeAbc || '',
       product.subClasseAbc || '',
       product.estoque.toLocaleString(),
       product.emTransito.toLocaleString(),
       product.emProducao.toLocaleString(),
+      product.emCotacao.toLocaleString(),
       getTransitStages(product),
       product.consumoMedioMensal.toLocaleString(undefined, { maximumFractionDigits: 0 }),
       product.giroEstoqueMensalAtual === Infinity ? '∞' : product.giroEstoqueMensalAtual.toFixed(1),
@@ -454,6 +483,7 @@ export const Dashboard: React.FC = () => {
       'Estoque': product.estoque,
       'Trânsito': product.emTransito,
       'Produção': product.emProducao,
+      'Cotação': product.emCotacao,
       'Etapas Trânsito': getTransitStages(product),
       'Consumo Médio Mensal': product.consumoMedioMensal,
       'Giro Estoque Atual': product.giroEstoqueMensalAtual === Infinity ? 'Infinito' : product.giroEstoqueMensalAtual,
@@ -639,7 +669,7 @@ export const Dashboard: React.FC = () => {
                 </div>
               </div>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-7 gap-4">
               <div className="relative">
                 <input
                   type="text"
@@ -688,6 +718,36 @@ export const Dashboard: React.FC = () => {
                   <option value="Todos">Todos os Materiais</option>
                   {filterOptions.materiais.map(material => (
                     <option key={material} value={material}>{material}</option>
+                  ))}
+                </select>
+                <div className="absolute inset-y-0 right-0 flex items-center px-4 pointer-events-none">
+                  <ChevronDown className="h-4 w-4 text-slate-400" />
+                </div>
+              </div>
+              <div className="relative">
+                <select
+                  value={classeAbcFilter}
+                  onChange={(e) => setClasseAbcFilter(e.target.value)}
+                  className="block w-full px-4 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl leading-5 bg-slate-50 dark:bg-slate-900/50 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white dark:focus:bg-slate-800 transition-all sm:text-sm appearance-none font-medium"
+                >
+                  <option value="Todos">Classe ABC (Todas)</option>
+                  {filterOptions.classesAbc.map(classe => (
+                    <option key={classe} value={classe}>{classe}</option>
+                  ))}
+                </select>
+                <div className="absolute inset-y-0 right-0 flex items-center px-4 pointer-events-none">
+                  <ChevronDown className="h-4 w-4 text-slate-400" />
+                </div>
+              </div>
+              <div className="relative">
+                <select
+                  value={subClasseAbcFilter}
+                  onChange={(e) => setSubClasseAbcFilter(e.target.value)}
+                  className="block w-full px-4 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl leading-5 bg-slate-50 dark:bg-slate-900/50 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white dark:focus:bg-slate-800 transition-all sm:text-sm appearance-none font-medium"
+                >
+                  <option value="Todos">SubClasse (Todas)</option>
+                  {filterOptions.subClassesAbc.map(subclasse => (
+                    <option key={subclasse} value={subclasse}>{subclasse}</option>
                   ))}
                 </select>
                 <div className="absolute inset-y-0 right-0 flex items-center px-4 pointer-events-none">
@@ -775,7 +835,7 @@ export const Dashboard: React.FC = () => {
                   <div className="flex items-center gap-1.5">Produto / ID {sortConfig?.key === 'item' && (sortConfig.direction === 'asc' ? <ChevronUp className="w-3.5 h-3.5"/> : <ChevronDown className="w-3.5 h-3.5"/>)}</div>
                 </th>
                 <th scope="col" className="px-6 py-4 text-center text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest cursor-pointer hover:text-slate-700 dark:hover:text-slate-300 transition-colors border-b border-slate-200 dark:border-slate-700/50" onClick={() => handleSort('estoque')}>
-                  <div className="flex items-center justify-center gap-1.5">Est.+Trâns.+Prod. {sortConfig?.key === 'estoque' && (sortConfig.direction === 'asc' ? <ChevronUp className="w-3.5 h-3.5"/> : <ChevronDown className="w-3.5 h-3.5"/>)}</div>
+                  <div className="flex items-center justify-center gap-1.5">Est.+Trâns.+Prod.+Cot. {sortConfig?.key === 'estoque' && (sortConfig.direction === 'asc' ? <ChevronUp className="w-3.5 h-3.5"/> : <ChevronDown className="w-3.5 h-3.5"/>)}</div>
                 </th>
                 <th scope="col" className="px-6 py-4 text-center text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest cursor-pointer hover:text-slate-700 dark:hover:text-slate-300 transition-colors border-b border-slate-200 dark:border-slate-700/50" onClick={() => handleSort('consumoMedioMensal')}>
                   <div className="flex items-center justify-center gap-1.5">Média / Giro {sortConfig?.key === 'consumoMedioMensal' && (sortConfig.direction === 'asc' ? <ChevronUp className="w-3.5 h-3.5"/> : <ChevronDown className="w-3.5 h-3.5"/>)}</div>
@@ -792,270 +852,17 @@ export const Dashboard: React.FC = () => {
               {paginatedProducts.map((product) => {
                 const isSelected = selectedForPurchase.has(product.id);
                 return (
-                <React.Fragment key={product.id}>
-                  <tr className={cn("transition-colors group", expandedRows.has(product.id) ? "bg-slate-50/50 dark:bg-slate-700/50" : "hover:bg-slate-50/50 dark:hover:bg-slate-700/50", isSelected ? "bg-blue-50/40 dark:bg-blue-900/20 border-l-4 border-l-blue-500" : "border-l-4 border-l-transparent")}>
-                    <td className="px-4 py-4 whitespace-nowrap text-center">
-                      <input 
-                        type="checkbox" 
-                        className="rounded border-slate-300 dark:border-slate-600 text-blue-600 focus:ring-blue-500 dark:bg-slate-700 cursor-pointer"
-                        checked={isSelected}
-                        onChange={() => togglePurchaseSelection(product.id)}
-                      />
-                    </td>
-                    <td className="px-2 py-4 whitespace-nowrap text-center">
-                      <button 
-                        onClick={() => toggleRow(product.id)}
-                        className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 transition-colors p-1 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700"
-                      >
-                        {expandedRows.has(product.id) ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                      </button>
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="flex flex-col gap-1.5">
-                        <div className="text-sm font-bold text-slate-900 dark:text-white max-w-[280px]" title={product.item}>{product.item}</div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          {product.isSpecialGroup ? (
-                            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800/50">
-                              Grupo Especial
-                            </span>
-                          ) : (
-                            <span className="truncate max-w-[120px] text-xs font-medium text-slate-500 dark:text-slate-400">{product.tipo}</span>
-                          )}
-                          <span className="truncate max-w-[150px] text-xs text-slate-400 dark:text-slate-500">{product.material}</span>
-                        </div>
-                        <div className="flex flex-col gap-1">
-                          <div className="inline-flex max-w-max items-center font-mono text-[10px] text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800/80 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700/50">
-                            M:{product.malha} · F:{product.fio} · L:{product.largura}
-                          </div>
-                          {product.classeAbc && (
-                            <div className="inline-flex max-w-max items-center font-mono text-[10px] text-slate-500 dark:text-slate-400 bg-amber-50 dark:bg-amber-900/20 px-2 py-0.5 rounded border border-amber-200 dark:border-amber-800/50">
-                              ABC: {product.classeAbc} {product.subClasseAbc ? `· Sub: ${product.subClasseAbc}` : ''}
-                            </div>
-                          )}
-                        </div>
-                        {!product.isSpecialGroup && (alternativesMap.get(product.id)?.similar.length || alternativesMap.get(product.id)?.differentMaterial.length ? true : false) && (
-                           <div className="flex gap-2 mt-1">
-                             {alternativesMap.get(product.id)?.similar.length ? <span className="text-[10px] text-blue-600 dark:text-blue-400 font-semibold">{alternativesMap.get(product.id)?.similar.length} Similares</span> : null}
-                             {alternativesMap.get(product.id)?.differentMaterial.length ? <span className="text-[10px] text-purple-600 dark:text-purple-400 font-semibold">{alternativesMap.get(product.id)?.differentMaterial.length} Outros Mat.</span> : null}
-                           </div>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 text-center">
-                      <div className="flex flex-col items-center justify-center gap-1">
-                        <div className="text-sm font-bold text-slate-900 dark:text-white">{product.estoque.toLocaleString()}</div>
-                        {(product.emTransito > 0 || product.emProducao > 0) && (
-                          <>
-                            <div className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 px-2 py-0.5 rounded-full" title={getTransitStages(product)}>
-                              +{(product.emTransito + product.emProducao).toLocaleString()}
-                            </div>
-                            <div className="text-[9px] text-slate-400 max-w-[100px] leading-tight mt-0.5 text-center">
-                              {getTransitStages(product)}
-                            </div>
-                          </>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 text-center">
-                      <div className="flex flex-col items-center justify-center gap-1">
-                         <div className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                           {product.consumoMedioMensal.toLocaleString(undefined, { maximumFractionDigits: 0 })} <span className="text-[10px] text-slate-400 font-normal">/mês</span>
-                         </div>
-                         <div className="text-xs font-medium text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 px-2 py-0.5 rounded-md bg-white dark:bg-slate-800">
-                           {product.giroEstoqueMensalAtual === Infinity ? '∞' : product.giroEstoqueMensalAtual.toFixed(1)} meses
-                         </div>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 text-center">
-                      <span className={cn("inline-flex items-center px-2.5 py-1 rounded-md text-[11px] uppercase tracking-wider font-bold border", STATUS_COLORS[product.statusEstoqueAtual])}>
-                        {product.statusEstoqueAtual}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 text-right">
-                      <div className="flex flex-col items-end gap-2">
-                        {product.quantidadeSugeridaCompra > 0 && (
-                          <div className="text-xs font-bold text-orange-600 dark:text-orange-400 flex items-center gap-1">
-                            Sugerido: {Math.round(product.quantidadeSugeridaCompra).toLocaleString()}
-                          </div>
-                        )}
-                        <div className="flex items-center justify-end gap-2">
-                          <input
-                            type="number"
-                            value={Math.round(product.quantidadeSugeridaCompra)}
-                            onChange={(e) => handleQuantityChange(product.id, e.target.value)}
-                            className="w-24 text-right border border-slate-200 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm font-bold text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all bg-slate-50 dark:bg-slate-900 hover:bg-white dark:hover:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 shadow-inner"
-                          />
-                          <button
-                            onClick={() => {
-                              setSelectedForPurchase(new Set([product.id]));
-                              setIsProgramModalOpen(true);
-                            }}
-                            className="bg-blue-600 dark:bg-blue-500 hover:bg-blue-700 dark:hover:bg-blue-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm transition-colors"
-                          >
-                            Add
-                          </button>
-                        </div>
-                        <div className="text-[10px] text-slate-400 font-medium">
-                          Futuro: <span className={product.statusEstoqueFuturo === 'Normal' ? 'text-emerald-500' : 'text-slate-500'}>{product.statusEstoqueFuturo}</span>
-                        </div>
-                      </div>
-                    </td>
-                  </tr>
-                  
-                  {/* Expandable Row Content */}
-                  {expandedRows.has(product.id) && (
-                    <tr className="bg-slate-50 dark:bg-slate-800/30 border-b border-slate-100 dark:border-slate-700/50">
-                      <td colSpan={7} className="px-6 py-6 pb-8">
-                        <div className="flex flex-wrap gap-6 items-start">
-                          <div className="flex-1 min-w-[350px] bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden flex flex-col">
-                            <div className="bg-slate-100/50 dark:bg-slate-900/50 px-4 py-3 border-b border-slate-200 dark:border-slate-700">
-                              <h5 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                                Itens Consolidados ({product.originalProducts.length})
-                              </h5>
-                            </div>
-                            <div className="overflow-auto max-h-[300px]">
-                              <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-700">
-                                <thead className="bg-slate-50 dark:bg-slate-900/50 sticky top-0 backdrop-blur-md">
-                                  <tr>
-                                    <th scope="col" className="px-4 py-2 text-left text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase">Cód / Item</th>
-                                    <th scope="col" className="px-4 py-2 text-right text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase">Est.+Trâns.+Prod.</th>
-                                    <th scope="col" className="px-4 py-2 text-right text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase">Giro</th>
-                                  </tr>
-                                </thead>
-                                <tbody className="divide-y divide-slate-100 dark:divide-slate-700/50">
-                                  {product.originalProducts.map((op, idx) => (
-                                    <tr key={idx} className="hover:bg-slate-50/50 dark:hover:bg-slate-700/50">
-                                      <td className="px-4 py-2">
-                                        <div className="text-xs font-mono text-slate-600 dark:text-slate-400">{op.codigo}</div>
-                                        <div className="text-xs font-medium text-slate-900 dark:text-white line-clamp-2 pr-2" title={op.item}>{op.item}</div>
-                                      </td>
-                                      <td className="px-4 py-2 text-right">
-                                        <div className="text-xs font-bold text-slate-700 dark:text-slate-300">{op.estoque.toLocaleString()}</div>
-                                        {(op.emTransito > 0 || op.emProducao > 0) && (
-                                          <div className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
-                                            +{ (op.emTransito + op.emProducao).toLocaleString() }
-                                          </div>
-                                        )}
-                                      </td>
-                                      <td className="px-4 py-2 text-right text-xs text-slate-500 dark:text-slate-400">
-                                        {op.consumo24MesesDia.toLocaleString(undefined, { maximumFractionDigits: 0 })}/m
-                                      </td>
-                                    </tr>
-                                  ))}
-                                </tbody>
-                                <tfoot className="bg-slate-50 dark:bg-slate-900/50 font-bold sticky bottom-0 border-t border-slate-200 dark:border-slate-700">
-                                  <tr>
-                                    <td className="px-4 py-2 text-right text-[10px] uppercase tracking-wider text-slate-600 dark:text-slate-400">Total</td>
-                                    <td className="px-4 py-2 text-right text-xs text-slate-900 dark:text-white">{(product.estoque + product.emTransito + product.emProducao).toLocaleString()}</td>
-                                    <td className="px-4 py-2 text-right text-xs text-slate-900 dark:text-white">{product.consumoMedioMensal.toLocaleString(undefined, { maximumFractionDigits: 0 })}</td>
-                                  </tr>
-                                </tfoot>
-                              </table>
-                            </div>
-                          </div>
-
-                          {!product.isSpecialGroup && (alternativesMap.get(product.id)?.similar.length || 0) > 0 && (
-                            <div className="flex-1 min-w-[350px] bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden flex flex-col">
-                              <div className="bg-slate-100/50 dark:bg-slate-900/50 px-4 py-3 border-b border-slate-200 dark:border-slate-700 flex items-center gap-2">
-                                <span className="w-2 h-2 rounded-full bg-blue-500"></span>
-                                <h5 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                                  Similares ({alternativesMap.get(product.id)?.similar.length})
-                                </h5>
-                              </div>
-                              <div className="overflow-auto max-h-[300px]">
-                                <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-700">
-                                  <thead className="bg-slate-50 dark:bg-slate-900/50 sticky top-0 backdrop-blur-md">
-                                    <tr>
-                                      <th scope="col" className="px-4 py-2 text-left text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase">Cód / Item</th>
-                                      <th scope="col" className="px-4 py-2 text-left text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase">Specs</th>
-                                      <th scope="col" className="px-4 py-2 text-right text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase">Qtde</th>
-                                    </tr>
-                                  </thead>
-                                  <tbody className="divide-y divide-slate-100 dark:divide-slate-700/50">
-                                    {alternativesMap.get(product.id)?.similar.map((op, idx) => (
-                                      <tr key={idx} className="hover:bg-slate-50/50 dark:hover:bg-slate-700/50">
-                                        <td className="px-4 py-2">
-                                          <div className="text-xs font-mono text-slate-600 dark:text-slate-400">{op.codigo}</div>
-                                          <div className="text-xs font-medium text-slate-900 dark:text-white line-clamp-2 pr-2" title={op.item}>{op.item}</div>
-                                        </td>
-                                        <td className="px-4 py-2 whitespace-nowrap text-[10px] font-medium text-slate-500 dark:text-slate-400">M:{op.malha} F:{op.fio}</td>
-                                        <td className="px-4 py-2 text-right">
-                                          <div className="text-xs font-bold text-slate-700 dark:text-slate-300">{op.estoque.toLocaleString()}</div>
-                                          {(op.emTransito > 0 || op.emProducao > 0) && (
-                                            <div className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
-                                              +{ (op.emTransito + op.emProducao).toLocaleString() }
-                                            </div>
-                                          )}
-                                        </td>
-                                      </tr>
-                                    ))}
-                                  </tbody>
-                                  <tfoot className="bg-slate-50 dark:bg-slate-900/50 font-bold sticky bottom-0 border-t border-slate-200 dark:border-slate-700">
-                                    <tr>
-                                      <td colSpan={2} className="px-4 py-2 text-right text-[10px] uppercase tracking-wider text-slate-600 dark:text-slate-400">Total Est.+Trâns.+Prod.</td>
-                                      <td className="px-4 py-2 text-right text-xs text-slate-900 dark:text-white">
-                                        {(alternativesMap.get(product.id)?.similar.reduce((sum, p) => sum + p.estoque + p.emTransito + p.emProducao, 0) || 0).toLocaleString()}
-                                      </td>
-                                    </tr>
-                                  </tfoot>
-                                </table>
-                              </div>
-                            </div>
-                          )}
-
-                          {!product.isSpecialGroup && (alternativesMap.get(product.id)?.differentMaterial.length || 0) > 0 && (
-                            <div className="flex-1 min-w-[350px] bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden flex flex-col">
-                              <div className="bg-slate-100/50 dark:bg-slate-900/50 px-4 py-3 border-b border-slate-200 dark:border-slate-700 flex items-center gap-2">
-                                <span className="w-2 h-2 rounded-full bg-purple-500"></span>
-                                <h5 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                                  Outros Mat. ({alternativesMap.get(product.id)?.differentMaterial.length})
-                                </h5>
-                              </div>
-                              <div className="overflow-auto max-h-[300px]">
-                                <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-700">
-                                  <thead className="bg-slate-50 dark:bg-slate-900/50 sticky top-0 backdrop-blur-md">
-                                    <tr>
-                                      <th scope="col" className="px-4 py-2 text-left text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase">Cód / Item</th>
-                                      <th scope="col" className="px-4 py-2 text-left text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase">Material</th>
-                                      <th scope="col" className="px-4 py-2 text-right text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase">Qtde</th>
-                                    </tr>
-                                  </thead>
-                                  <tbody className="divide-y divide-slate-100 dark:divide-slate-700/50">
-                                    {alternativesMap.get(product.id)?.differentMaterial.map((op, idx) => (
-                                      <tr key={idx} className="hover:bg-slate-50/50 dark:hover:bg-slate-700/50">
-                                        <td className="px-4 py-2">
-                                          <div className="text-xs font-mono text-slate-600 dark:text-slate-400">{op.codigo}</div>
-                                          <div className="text-xs font-medium text-slate-900 dark:text-white line-clamp-2 pr-2" title={op.item}>{op.item}</div>
-                                        </td>
-                                        <td className="px-4 py-2 whitespace-nowrap text-[10px] font-medium text-slate-500 dark:text-slate-400">{op.material}</td>
-                                        <td className="px-4 py-2 text-right">
-                                          <div className="text-xs font-bold text-slate-700 dark:text-slate-300">{op.estoque.toLocaleString()}</div>
-                                          {(op.emTransito > 0 || op.emProducao > 0) && (
-                                            <div className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
-                                              +{ (op.emTransito + op.emProducao).toLocaleString() }
-                                            </div>
-                                          )}
-                                        </td>
-                                      </tr>
-                                    ))}
-                                  </tbody>
-                                  <tfoot className="bg-slate-50 dark:bg-slate-900/50 font-bold sticky bottom-0 border-t border-slate-200 dark:border-slate-700">
-                                    <tr>
-                                      <td colSpan={2} className="px-4 py-2 text-right text-[10px] uppercase tracking-wider text-slate-600 dark:text-slate-400">Total Est.+Trâns.+Prod.</td>
-                                      <td className="px-4 py-2 text-right text-xs text-slate-900 dark:text-white">
-                                        {(alternativesMap.get(product.id)?.differentMaterial.reduce((sum, p) => sum + p.estoque + p.emTransito + p.emProducao, 0) || 0).toLocaleString()}
-                                      </td>
-                                    </tr>
-                                  </tfoot>
-                                </table>
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  )}
-                </React.Fragment>
+                <ProductRow 
+                  key={product.id}
+                  product={product}
+                  isSelected={isSelected}
+                  isExpanded={expandedRows.has(product.id)}
+                  togglePurchaseSelection={togglePurchaseSelection}
+                  toggleRow={toggleRow}
+                  alternativesMap={alternativesMap}
+                  handleQuantityChange={handleQuantityChange}
+                  onProgramPurchase={handleProgramPurchase}
+                />
                 );
               })}
             </tbody>

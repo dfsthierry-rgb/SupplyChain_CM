@@ -85,6 +85,7 @@ export interface Product {
   estoque: number;
   emTransito: number;
   emProducao: number;
+  emCotacao: number;
   cotacao: string;
   po: string;
   producao: string;
@@ -117,6 +118,7 @@ export interface ConsolidatedProduct {
   estoque: number;
   emTransito: number;
   emProducao: number;
+  emCotacao: number;
   consumo24MesesDia: number;
   quantidadeTotal24Meses: number;
   classeAbc: string;

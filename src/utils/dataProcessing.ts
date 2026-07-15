@@ -76,6 +76,7 @@ export const processProducts = (rawProducts: RawProduct[], datasetId: string): P
     estoque: parseSafeNumber(raw.Estoque ?? raw.ESTOQUE),
     emTransito: parseSafeNumber(raw['Em Trânsito (total)'] ?? raw['EM TRÂNSITO']),
     emProducao: parseSafeNumber(raw['Em Produção (total)']),
+    emCotacao: parseSafeNumber(raw.Cotado ?? raw.COTAÇÃO),
     cotacao: String(raw.Cotado ?? raw.COTAÇÃO ?? ''),
     po: String(raw['PO Comprado'] ?? raw.PO ?? ''),
     producao: String(raw['Em Produção (PO)'] ?? raw.PRODUÇÃO ?? ''),
@@ -137,6 +138,7 @@ export const consolidateProducts = (products: Product[], settings: Settings): Co
     const estoque = groupProducts.reduce((sum, p) => sum + p.estoque, 0);
     const emTransito = groupProducts.reduce((sum, p) => sum + p.emTransito, 0);
     const emProducao = groupProducts.reduce((sum, p) => sum + p.emProducao, 0);
+    const emCotacao = groupProducts.reduce((sum, p) => sum + p.emCotacao, 0);
     const consumo24MesesDia = groupProducts.reduce((sum, p) => sum + p.consumo24MesesDia, 0);
     const quantidadeTotal24Meses = groupProducts.reduce((sum, p) => sum + p.quantidadeTotal24Meses, 0);
     
@@ -157,17 +159,17 @@ export const consolidateProducts = (products: Product[], settings: Settings): Co
     let quantidadeSugeridaCompra = 0;
     
     if (consumoMedioMensal > 0) {
-      const giroSemCompra = (estoque + emTransito + emProducao) / consumoMedioMensal;
+      const giroSemCompra = (estoque + emTransito + emProducao + emCotacao) / consumoMedioMensal;
       
       if (giroSemCompra < settings.thresholdNormal) {
         // A sugestão deve ser a quantidade necessária para atingir o topo do status "Normal"
-        let sugestao = (settings.thresholdNormal - 0.1) * consumoMedioMensal - (estoque + emTransito + emProducao);
+        let sugestao = (settings.thresholdNormal - 0.1) * consumoMedioMensal - (estoque + emTransito + emProducao + emCotacao);
         quantidadeSugeridaCompra = Math.max(0, sugestao);
       }
     }
 
     const giroEstoqueFuturo = consumoMedioMensal > 0 
-      ? (estoque + emTransito + emProducao + quantidadeSugeridaCompra) / consumoMedioMensal 
+      ? (estoque + emTransito + emProducao + emCotacao + quantidadeSugeridaCompra) / consumoMedioMensal 
       : Infinity;
       
     let statusEstoqueFuturo: 'Crítico' | 'Atenção' | 'Normal' | 'Excesso' = 'Excesso';
@@ -188,6 +190,7 @@ export const consolidateProducts = (products: Product[], settings: Settings): Co
       estoque,
       emTransito,
       emProducao,
+      emCotacao,
       consumo24MesesDia,
       quantidadeTotal24Meses,
       classeAbc,
