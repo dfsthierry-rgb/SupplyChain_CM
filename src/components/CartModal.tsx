@@ -77,7 +77,7 @@ export const CartModal: React.FC<CartModalProps> = ({ onClose }) => {
         item.type,
         `${item.malha} / ${item.fio} / ${item.largura}`,
         item.material,
-        item.quantity.toString()
+        Number(item.quantity).toLocaleString('pt-BR')
       ]);
 
       autoTable(pdfDoc, {
@@ -100,10 +100,10 @@ export const CartModal: React.FC<CartModalProps> = ({ onClose }) => {
         'Fio': item.fio,
         'Largura': item.largura,
         'Material': item.material,
-        'Quantidade (m²)': item.quantity,
-        'Giro Atual': item.currentTurnover,
+        'Quantidade (m²)': Number(item.quantity) || 0,
+        'Giro Atual': item.currentTurnover === Infinity ? 'Inf' : Number(item.currentTurnover),
         'Status Atual': item.currentStatus,
-        'Giro Futuro': item.futureTurnover,
+        'Giro Futuro': item.futureTurnover === Infinity ? 'Inf' : Number(item.futureTurnover),
         'Status Futuro': item.futureStatus
       }));
 

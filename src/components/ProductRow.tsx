@@ -79,10 +79,10 @@ export const ProductRow = memo(({
                     <td className="px-6 py-4 text-center">
                       <div className="flex flex-col items-center justify-center gap-1">
                         <div className="text-sm font-bold text-slate-900 dark:text-white">{product.estoque.toLocaleString()}</div>
-                        {(product.emTransito > 0 || product.emProducao > 0 || product.emCotacao > 0) && (
+                        {(product.emTransito > 0 || product.emProducao > 0) && (
                           <>
                             <div className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 px-2 py-0.5 rounded-full" title={getTransitStages(product)}>
-                              +{(product.emTransito + product.emProducao + product.emCotacao).toLocaleString()}
+                              +{(product.emTransito + product.emProducao).toLocaleString()}
                             </div>
                             <div className="text-[9px] text-slate-400 max-w-[100px] leading-tight mt-0.5 text-center">
                               {getTransitStages(product)}
@@ -152,7 +152,7 @@ export const ProductRow = memo(({
                                 <thead className="bg-slate-50 dark:bg-slate-900/50 sticky top-0 backdrop-blur-md">
                                   <tr>
                                     <th scope="col" className="px-4 py-2 text-left text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase">Cód / Item</th>
-                                    <th scope="col" className="px-4 py-2 text-right text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase">Est.+Trâns.+Prod.+Cot.</th>
+                                    <th scope="col" className="px-4 py-2 text-right text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase">Est.+Trâns.+Prod.</th>
                                     <th scope="col" className="px-4 py-2 text-right text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase">Giro</th>
                                   </tr>
                                 </thead>
@@ -165,14 +165,14 @@ export const ProductRow = memo(({
                                       </td>
                                       <td className="px-4 py-2 text-right">
                                         <div className="text-xs font-bold text-slate-700 dark:text-slate-300">{op.estoque.toLocaleString()}</div>
-                                        {(op.emTransito > 0 || op.emProducao > 0 || op.emCotacao > 0) && (
+                                        {(op.emTransito > 0 || op.emProducao > 0) && (
                                           <div className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
-                                            +{ (op.emTransito + op.emProducao + op.emCotacao).toLocaleString() }
+                                            +{ (op.emTransito + op.emProducao).toLocaleString() }
                                           </div>
                                         )}
                                       </td>
                                       <td className="px-4 py-2 text-right text-xs text-slate-500 dark:text-slate-400">
-                                        {op.consumo24MesesDia.toLocaleString(undefined, { maximumFractionDigits: 0 })}/m
+                                        {(op.consumoMedioMensal ?? (op.consumo24MesesDia * 30.4)).toLocaleString(undefined, { maximumFractionDigits: 0 })}/m
                                       </td>
                                     </tr>
                                   ))}
@@ -180,7 +180,7 @@ export const ProductRow = memo(({
                                 <tfoot className="bg-slate-50 dark:bg-slate-900/50 font-bold sticky bottom-0 border-t border-slate-200 dark:border-slate-700">
                                   <tr>
                                     <td className="px-4 py-2 text-right text-[10px] uppercase tracking-wider text-slate-600 dark:text-slate-400">Total</td>
-                                    <td className="px-4 py-2 text-right text-xs text-slate-900 dark:text-white">{(product.estoque + product.emTransito + product.emProducao + product.emCotacao).toLocaleString()}</td>
+                                    <td className="px-4 py-2 text-right text-xs text-slate-900 dark:text-white">{(product.estoque + product.emTransito + product.emProducao).toLocaleString()}</td>
                                     <td className="px-4 py-2 text-right text-xs text-slate-900 dark:text-white">{product.consumoMedioMensal.toLocaleString(undefined, { maximumFractionDigits: 0 })}</td>
                                   </tr>
                                 </tfoot>
@@ -215,9 +215,9 @@ export const ProductRow = memo(({
                                         <td className="px-4 py-2 whitespace-nowrap text-[10px] font-medium text-slate-500 dark:text-slate-400">M:{op.malha} F:{op.fio}</td>
                                         <td className="px-4 py-2 text-right">
                                           <div className="text-xs font-bold text-slate-700 dark:text-slate-300">{op.estoque.toLocaleString()}</div>
-                                          {(op.emTransito > 0 || op.emProducao > 0 || op.emCotacao > 0) && (
+                                          {(op.emTransito > 0 || op.emProducao > 0) && (
                                             <div className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
-                                              +{ (op.emTransito + op.emProducao + op.emCotacao).toLocaleString() }
+                                              +{ (op.emTransito + op.emProducao).toLocaleString() }
                                             </div>
                                           )}
                                         </td>
@@ -226,9 +226,9 @@ export const ProductRow = memo(({
                                   </tbody>
                                   <tfoot className="bg-slate-50 dark:bg-slate-900/50 font-bold sticky bottom-0 border-t border-slate-200 dark:border-slate-700">
                                     <tr>
-                                      <td colSpan={2} className="px-4 py-2 text-right text-[10px] uppercase tracking-wider text-slate-600 dark:text-slate-400">Total Est.+Trâns.+Prod.+Cot.</td>
+                                      <td colSpan={2} className="px-4 py-2 text-right text-[10px] uppercase tracking-wider text-slate-600 dark:text-slate-400">Total Est.+Trâns.+Prod.</td>
                                       <td className="px-4 py-2 text-right text-xs text-slate-900 dark:text-white">
-                                        {(alternativesMap.get(product.id)?.similar.reduce((sum, p) => sum + p.estoque + p.emTransito + p.emProducao + p.emCotacao, 0) || 0).toLocaleString()}
+                                        {(alternativesMap.get(product.id)?.similar.reduce((sum, p) => sum + p.estoque + p.emTransito + p.emProducao, 0) || 0).toLocaleString()}
                                       </td>
                                     </tr>
                                   </tfoot>
@@ -264,9 +264,9 @@ export const ProductRow = memo(({
                                         <td className="px-4 py-2 whitespace-nowrap text-[10px] font-medium text-slate-500 dark:text-slate-400">{op.material}</td>
                                         <td className="px-4 py-2 text-right">
                                           <div className="text-xs font-bold text-slate-700 dark:text-slate-300">{op.estoque.toLocaleString()}</div>
-                                          {(op.emTransito > 0 || op.emProducao > 0 || op.emCotacao > 0) && (
+                                          {(op.emTransito > 0 || op.emProducao > 0) && (
                                             <div className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
-                                              +{ (op.emTransito + op.emProducao + op.emCotacao).toLocaleString() }
+                                              +{ (op.emTransito + op.emProducao).toLocaleString() }
                                             </div>
                                           )}
                                         </td>
@@ -275,9 +275,9 @@ export const ProductRow = memo(({
                                   </tbody>
                                   <tfoot className="bg-slate-50 dark:bg-slate-900/50 font-bold sticky bottom-0 border-t border-slate-200 dark:border-slate-700">
                                     <tr>
-                                      <td colSpan={2} className="px-4 py-2 text-right text-[10px] uppercase tracking-wider text-slate-600 dark:text-slate-400">Total Est.+Trâns.+Prod.+Cot.</td>
+                                      <td colSpan={2} className="px-4 py-2 text-right text-[10px] uppercase tracking-wider text-slate-600 dark:text-slate-400">Total Est.+Trâns.+Prod.</td>
                                       <td className="px-4 py-2 text-right text-xs text-slate-900 dark:text-white">
-                                        {(alternativesMap.get(product.id)?.differentMaterial.reduce((sum, p) => sum + p.estoque + p.emTransito + p.emProducao + p.emCotacao, 0) || 0).toLocaleString()}
+                                        {(alternativesMap.get(product.id)?.differentMaterial.reduce((sum, p) => sum + p.estoque + p.emTransito + p.emProducao, 0) || 0).toLocaleString()}
                                       </td>
                                     </tr>
                                   </tfoot>

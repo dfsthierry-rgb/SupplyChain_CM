@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { 
   BarChart3, AlertTriangle, CheckCircle, Package, 
   ShoppingCart, Filter, Search, ChevronDown, ChevronUp,
-  ArrowRightLeft, X
+  ArrowRightLeft, X, Upload
 } from 'lucide-react';
 import { Treemap, ResponsiveContainer, Tooltip as RechartsTooltip } from 'recharts';
 import { clsx, type ClassValue } from 'clsx';
@@ -13,6 +13,7 @@ import { twMerge } from 'tailwind-merge';
 import { ConsolidatedProduct, Product } from '../types';
 import { ProgramPurchaseModal } from '../components/ProgramPurchaseModal';
 import { CartModal } from '../components/CartModal';
+import { ImportPurchaseModal } from '../components/ImportPurchaseModal';
 import { ProductRow } from '../components/ProductRow';
 import { motion } from 'motion/react';
 import { jsPDF } from 'jspdf';
@@ -88,28 +89,22 @@ const CustomTooltip = ({ active, payload }: any) => {
 };
 
 export const getTransitStages = (product: ConsolidatedProduct | Product) => {
-    const stages = new Set<string>();
-    const productsToCheck = 'originalProducts' in product ? product.originalProducts : [product];
+    const stages: string[] = [];
     
-    const hasValue = (val: string | number | undefined | null) => {
-      if (!val) return false;
-      if (val === '0' || val === 0) return false;
-      return true;
-    };
+    const formatQty = (qty: number | undefined) => qty ? ` (${Number(qty).toLocaleString('pt-BR')})` : '';
 
-    productsToCheck.forEach(op => {
-      if (hasValue(op.cotacao)) stages.add('Cotação');
-      if (hasValue(op.po)) stages.add('PO');
-      if (hasValue(op.producao)) stages.add('Produção');
-      if (hasValue(op.aguardando)) stages.add('Aguardando');
-      if (hasValue(op.notaFiscal)) stages.add('Nota Fiscal');
-      if (hasValue(op.container)) stages.add('Container');
-      if (hasValue(op.embarcado)) stages.add('Embarcado');
-      if (hasValue(op.transbordo)) stages.add('Transbordo');
-      if (hasValue(op.atracado)) stages.add('Atracado');
-      if (hasValue(op.liberado)) stages.add('Liberado');
-    });
-    return Array.from(stages).join(' | ');
+    if (product.cotacao > 0) stages.push(`Cotação${formatQty(product.cotacao)}`);
+    if (product.po > 0) stages.push(`PO Comprado${formatQty(product.po)}`);
+    if (product.producao > 0) stages.push(`Em Produção${formatQty(product.producao)}`);
+    if (product.aguardando > 0) stages.push(`Aguardando${formatQty(product.aguardando)}`);
+    if (product.notaFiscal > 0) stages.push(`Nota Fiscal${formatQty(product.notaFiscal)}`);
+    if (product.container > 0) stages.push(`Container${formatQty(product.container)}`);
+    if (product.embarcado > 0) stages.push(`Embarcado${formatQty(product.embarcado)}`);
+    if (product.transbordo > 0) stages.push(`Transbordo${formatQty(product.transbordo)}`);
+    if (product.atracado > 0) stages.push(`Atracado${formatQty(product.atracado)}`);
+    if (product.liberado > 0) stages.push(`Liberado${formatQty(product.liberado)}`);
+
+    return stages.join(' | ');
   };
 
 export const Dashboard: React.FC = () => {
@@ -124,13 +119,12 @@ export const Dashboard: React.FC = () => {
   const [malhaFilter, setMalhaFilter] = useState<string>('Todos');
   const [fioFilter, setFioFilter] = useState<string>('Todos');
   const [materialFilter, setMaterialFilter] = useState<string>('Todos');
-  const [classeAbcFilter, setClasseAbcFilter] = useState<string>('Todos');
-  const [subClasseAbcFilter, setSubClasseAbcFilter] = useState<string>('Todos');
-  const [sortConfig, setSortConfig] = useState<{ key: keyof ConsolidatedProduct; direction: 'asc' | 'desc' } | null>(null);
+  const [sortConfig, setSortConfig] = useState<{ key: keyof ConsolidatedProduct; direction: 'asc' | 'desc' } | null>({ key: 'quantidadeSugeridaCompra', direction: 'desc' });
   
   // Programming Modal state
   const [isProgramModalOpen, setIsProgramModalOpen] = useState(false);
   const [isCartModalOpen, setIsCartModalOpen] = useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
 
   // Expandable rows state
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
@@ -149,7 +143,7 @@ export const Dashboard: React.FC = () => {
   useEffect(() => {
     setExpandedRows(new Set());
     setPage(1);
-  }, [searchTerm, statusFilter, statusFuturoFilter, tipoFilter, itemFilter, malhaFilter, fioFilter, materialFilter, classeAbcFilter, subClasseAbcFilter, filterWithSuggestions]);
+  }, [searchTerm, statusFilter, statusFuturoFilter, tipoFilter, itemFilter, malhaFilter, fioFilter, materialFilter, filterWithSuggestions]);
 
   const toggleRow = useCallback((id: string) => {
     setExpandedRows(prev => {
@@ -252,14 +246,6 @@ export const Dashboard: React.FC = () => {
       result = result.filter(p => p.material === materialFilter);
     }
 
-    if (classeAbcFilter !== 'Todos') {
-      result = result.filter(p => p.classeAbc === classeAbcFilter);
-    }
-
-    if (subClasseAbcFilter !== 'Todos') {
-      result = result.filter(p => p.subClasseAbc === subClasseAbcFilter);
-    }
-
     if (searchTerm) {
       const lowerTerm = searchTerm.toLowerCase();
       result = result.filter(p => 
@@ -295,16 +281,12 @@ export const Dashboard: React.FC = () => {
     const malhas = new Set<string>();
     const fios = new Set<string>();
     const materiais = new Set<string>();
-    const classesAbc = new Set<string>();
-    const subClassesAbc = new Set<string>();
 
     if (consolidatedProducts) {
       consolidatedProducts.forEach(p => {
-        if (p.malha && p.malha !== 'Vários') malhas.add(p.malha);
-        if (p.fio && p.fio !== 'Vários') fios.add(p.fio);
-        if (p.material && p.material !== 'Vários') materiais.add(p.material);
-        if (p.classeAbc) classesAbc.add(p.classeAbc);
-        if (p.subClasseAbc) subClassesAbc.add(p.subClasseAbc);
+        if (p.malha) malhas.add(p.malha);
+        if (p.fio) fios.add(p.fio);
+        if (p.material) materiais.add(p.material);
       });
     }
 
@@ -312,8 +294,6 @@ export const Dashboard: React.FC = () => {
       malhas: Array.from(malhas).sort(),
       fios: Array.from(fios).sort(),
       materiais: Array.from(materiais).sort(),
-      classesAbc: Array.from(classesAbc).sort(),
-      subClassesAbc: Array.from(subClassesAbc).sort(),
     };
   }, [consolidatedProducts]);
 
@@ -439,26 +419,52 @@ export const Dashboard: React.FC = () => {
     doc.setFontSize(10);
     doc.text(`Gerado em: ${format(new Date(), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })}`, 14, 22);
 
-    const tableColumn = ["Item", "Tipo", "Malha", "Fio", "Material", "Classe", "Sub", "Estoque", "Trânsito", "Produção", "Cotação", "Etapas Trânsito", "Consumo (M/Mês)", "Giro Atual", "Status Atual", "Sugestão Compra", "Status Futuro"];
-    const tableRows = filteredProducts.map(product => [
-      product.item,
-      product.tipo,
-      product.malha,
-      product.fio,
-      product.material,
-      product.classeAbc || '',
-      product.subClasseAbc || '',
-      product.estoque.toLocaleString(),
-      product.emTransito.toLocaleString(),
-      product.emProducao.toLocaleString(),
-      product.emCotacao.toLocaleString(),
-      getTransitStages(product),
-      product.consumoMedioMensal.toLocaleString(undefined, { maximumFractionDigits: 0 }),
-      product.giroEstoqueMensalAtual === Infinity ? '∞' : product.giroEstoqueMensalAtual.toFixed(1),
-      product.statusEstoqueAtual,
-      Math.round(product.quantidadeSugeridaCompra).toLocaleString(),
-      product.statusEstoqueFuturo
-    ]);
+    const tableColumn = ["Código", "Item", "Tipo", "Malha", "Material", "Classe", "Sub", "Estoque", "Trânsito", "Produção", "Etapas Trânsito", "Consumo (M/Mês)", "Giro Atual", "Status Atual", "Sugestão Compra", "Status Futuro"];
+    const tableRows = filteredProducts.flatMap(product => {
+      const rows = [[
+        'originalProducts' in product ? product.originalProducts.map(op => op.codigo).join(', ') : '',
+        product.item,
+        product.tipo,
+        product.malha,
+        product.material,
+        product.classeAbc || '',
+        product.subClasseAbc || '',
+        Number(product.estoque).toLocaleString('pt-BR'),
+        Number(product.emTransito).toLocaleString('pt-BR'),
+        Number(product.emProducao).toLocaleString('pt-BR'),
+        getTransitStages(product),
+        Number(product.consumoMedioMensal).toLocaleString('pt-BR', { maximumFractionDigits: 0 }),
+        product.giroEstoqueMensalAtual === Infinity ? '∞' : Number(product.giroEstoqueMensalAtual).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+        product.statusEstoqueAtual,
+        Math.round(Number(product.quantidadeSugeridaCompra)).toLocaleString('pt-BR'),
+        product.statusEstoqueFuturo
+      ]];
+
+      if ('originalProducts' in product && product.originalProducts.length > 1) {
+        product.originalProducts.forEach(op => {
+          rows.push([
+            `  ↳ ${op.codigo}`,
+            `  ↳ ${op.item}`,
+            op.tipo,
+            op.malha,
+            op.material,
+            op.classeAbc || '',
+            op.subClasseAbc || '',
+            Number(op.estoque).toLocaleString('pt-BR'),
+            Number(op.emTransito).toLocaleString('pt-BR'),
+            Number(op.emProducao).toLocaleString('pt-BR'),
+            getTransitStages(op),
+            Number(op.consumoMedioMensal || (op.consumo24MesesDia * 30.4)).toLocaleString('pt-BR', { maximumFractionDigits: 0 }),
+            '',
+            '',
+            '',
+            ''
+          ]);
+        });
+      }
+
+      return rows;
+    });
 
     autoTable(doc, {
       head: [tableColumn],
@@ -472,29 +478,96 @@ export const Dashboard: React.FC = () => {
   };
 
   const generateExcel = () => {
-    const data = filteredProducts.map(product => ({
-      'Item': product.item,
-      'Tipo': product.tipo,
-      'Malha': product.malha,
-      'Fio': product.fio,
-      'Material': product.material,
-      'Classe ABC': product.classeAbc || '',
-      'Sub-Classe ABC': product.subClasseAbc || '',
-      'Estoque': product.estoque,
-      'Trânsito': product.emTransito,
-      'Produção': product.emProducao,
-      'Cotação': product.emCotacao,
-      'Etapas Trânsito': getTransitStages(product),
-      'Consumo Médio Mensal': product.consumoMedioMensal,
-      'Giro Estoque Atual': product.giroEstoqueMensalAtual === Infinity ? 'Infinito' : product.giroEstoqueMensalAtual,
-      'Status Atual': product.statusEstoqueAtual,
-      'Sugestão de Compra': Math.round(product.quantidadeSugeridaCompra),
-      'Status Futuro': product.statusEstoqueFuturo
-    }));
+    const formatData = (products: ConsolidatedProduct[]) => products.flatMap(product => {
+      const rows: any[] = [{
+        'Código': 'originalProducts' in product ? product.originalProducts.map(op => op.codigo).join(', ') : '',
+        'Item': product.item,
+        'Tipo': product.tipo,
+        'Malha': product.malha,
+        'Fio': product.fio,
+        'Material': product.material,
+        'Classe ABC': product.classeAbc || '',
+        'Sub-Classe ABC': product.subClasseAbc || '',
+        'Estoque': Number(product.estoque) || 0,
+        'Trânsito (Total)': Number(product.emTransito) || 0,
+        'Produção (Total)': Number(product.emProducao) || 0,
+        'Cotação': Number(product.cotacao) || 0,
+        'PO Comprado': Number(product.po) || 0,
+        'Em Produção (PO)': Number(product.producao) || 0,
+        'Aguardando': Number(product.aguardando) || 0,
+        'Inserido em Invoice': Number(product.notaFiscal) || 0,
+        'Inserido em Container': Number(product.container) || 0,
+        'Embarcado': Number(product.embarcado) || 0,
+        'Em Transbordo': Number(product.transbordo) || 0,
+        'Atracado Brasil': Number(product.atracado) || 0,
+        'Liberado': Number(product.liberado) || 0,
+        'Consumo Médio Mensal': Number(product.consumoMedioMensal) || 0,
+        'Giro Estoque Atual': product.giroEstoqueMensalAtual === Infinity ? 'Infinito' : Number(product.giroEstoqueMensalAtual),
+        'Status Atual': product.statusEstoqueAtual,
+        'Sugestão de Compra': Math.round(Number(product.quantidadeSugeridaCompra) || 0),
+        'Status Futuro': product.statusEstoqueFuturo
+      }];
 
-    const ws = XLSX.utils.json_to_sheet(data);
+      if ('originalProducts' in product && product.originalProducts.length > 1) {
+        product.originalProducts.forEach(op => {
+          rows.push({
+            'Código': `  ↳ ${op.codigo}`,
+            'Item': `  ↳ ${op.item}`,
+            'Tipo': op.tipo,
+            'Malha': op.malha,
+            'Fio': op.fio,
+            'Material': op.material,
+            'Classe ABC': op.classeAbc || '',
+            'Sub-Classe ABC': op.subClasseAbc || '',
+            'Estoque': Number(op.estoque) || 0,
+            'Trânsito (Total)': Number(op.emTransito) || 0,
+            'Produção (Total)': Number(op.emProducao) || 0,
+            'Cotação': Number(op.cotacao) || 0,
+            'PO Comprado': Number(op.po) || 0,
+            'Em Produção (PO)': Number(op.producao) || 0,
+            'Aguardando': Number(op.aguardando) || 0,
+            'Inserido em Invoice': Number(op.notaFiscal) || 0,
+            'Inserido em Container': Number(op.container) || 0,
+            'Embarcado': Number(op.embarcado) || 0,
+            'Em Transbordo': Number(op.transbordo) || 0,
+            'Atracado Brasil': Number(op.atracado) || 0,
+            'Liberado': Number(op.liberado) || 0,
+            'Consumo Médio Mensal': Number(op.consumoMedioMensal || (op.consumo24MesesDia * 30.4)) || 0,
+            'Giro Estoque Atual': '',
+            'Status Atual': '',
+            'Sugestão de Compra': '',
+            'Status Futuro': ''
+          });
+        });
+      }
+
+      return rows;
+    });
+
+    const dataTotal = formatData(filteredProducts);
+    const dataMistos = formatData(filteredProducts.filter(p => p.tipo?.toUpperCase() === 'MISTO'));
+    const dataImportadas = formatData(filteredProducts.filter(p => p.tipo?.toUpperCase() === 'IMPORTADA'));
+    const dataZampese = formatData(filteredProducts.filter(p => p.tipo?.toUpperCase() === 'ZAMPESE'));
+
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Estoque");
+    
+    if (dataTotal.length > 0) {
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dataTotal), "Total");
+    }
+    if (dataMistos.length > 0) {
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dataMistos), "Mistos");
+    }
+    if (dataImportadas.length > 0) {
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dataImportadas), "Importadas");
+    }
+    if (dataZampese.length > 0) {
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dataZampese), "Zampese");
+    }
+
+    if (wb.SheetNames.length === 0) {
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([{}]), "Sem Dados");
+    }
+
     XLSX.writeFile(wb, `relatorio_estoque_${format(new Date(), 'yyyy-MM-dd_HHmm')}.xlsx`);
   };
 
@@ -545,6 +618,13 @@ export const Dashboard: React.FC = () => {
           >
             <Package className="w-4 h-4" />
             {selectedForPurchase.size > 0 ? `Programar (${selectedForPurchase.size})` : 'Selecione itens'}
+          </button>
+          <button 
+            onClick={() => setIsImportModalOpen(true)}
+            className="flex items-center gap-2 bg-emerald-600 dark:bg-emerald-500 text-white px-5 py-2.5 rounded-xl font-medium hover:bg-emerald-700 dark:hover:bg-emerald-600 transition-all shadow-md hover:shadow-lg hover:-translate-y-0.5 active:translate-y-0"
+          >
+            <Upload className="w-4 h-4" />
+            Importar
           </button>
           <button 
             onClick={() => setIsCartModalOpen(true)}
@@ -669,7 +749,7 @@ export const Dashboard: React.FC = () => {
                 </div>
               </div>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-7 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
               <div className="relative">
                 <input
                   type="text"
@@ -718,36 +798,6 @@ export const Dashboard: React.FC = () => {
                   <option value="Todos">Todos os Materiais</option>
                   {filterOptions.materiais.map(material => (
                     <option key={material} value={material}>{material}</option>
-                  ))}
-                </select>
-                <div className="absolute inset-y-0 right-0 flex items-center px-4 pointer-events-none">
-                  <ChevronDown className="h-4 w-4 text-slate-400" />
-                </div>
-              </div>
-              <div className="relative">
-                <select
-                  value={classeAbcFilter}
-                  onChange={(e) => setClasseAbcFilter(e.target.value)}
-                  className="block w-full px-4 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl leading-5 bg-slate-50 dark:bg-slate-900/50 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white dark:focus:bg-slate-800 transition-all sm:text-sm appearance-none font-medium"
-                >
-                  <option value="Todos">Classe ABC (Todas)</option>
-                  {filterOptions.classesAbc.map(classe => (
-                    <option key={classe} value={classe}>{classe}</option>
-                  ))}
-                </select>
-                <div className="absolute inset-y-0 right-0 flex items-center px-4 pointer-events-none">
-                  <ChevronDown className="h-4 w-4 text-slate-400" />
-                </div>
-              </div>
-              <div className="relative">
-                <select
-                  value={subClasseAbcFilter}
-                  onChange={(e) => setSubClasseAbcFilter(e.target.value)}
-                  className="block w-full px-4 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl leading-5 bg-slate-50 dark:bg-slate-900/50 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white dark:focus:bg-slate-800 transition-all sm:text-sm appearance-none font-medium"
-                >
-                  <option value="Todos">SubClasse (Todas)</option>
-                  {filterOptions.subClassesAbc.map(subclasse => (
-                    <option key={subclasse} value={subclasse}>{subclasse}</option>
                   ))}
                 </select>
                 <div className="absolute inset-y-0 right-0 flex items-center px-4 pointer-events-none">
@@ -835,7 +885,7 @@ export const Dashboard: React.FC = () => {
                   <div className="flex items-center gap-1.5">Produto / ID {sortConfig?.key === 'item' && (sortConfig.direction === 'asc' ? <ChevronUp className="w-3.5 h-3.5"/> : <ChevronDown className="w-3.5 h-3.5"/>)}</div>
                 </th>
                 <th scope="col" className="px-6 py-4 text-center text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest cursor-pointer hover:text-slate-700 dark:hover:text-slate-300 transition-colors border-b border-slate-200 dark:border-slate-700/50" onClick={() => handleSort('estoque')}>
-                  <div className="flex items-center justify-center gap-1.5">Est.+Trâns.+Prod.+Cot. {sortConfig?.key === 'estoque' && (sortConfig.direction === 'asc' ? <ChevronUp className="w-3.5 h-3.5"/> : <ChevronDown className="w-3.5 h-3.5"/>)}</div>
+                  <div className="flex items-center justify-center gap-1.5">Est.+Trâns.+Prod. {sortConfig?.key === 'estoque' && (sortConfig.direction === 'asc' ? <ChevronUp className="w-3.5 h-3.5"/> : <ChevronDown className="w-3.5 h-3.5"/>)}</div>
                 </th>
                 <th scope="col" className="px-6 py-4 text-center text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest cursor-pointer hover:text-slate-700 dark:hover:text-slate-300 transition-colors border-b border-slate-200 dark:border-slate-700/50" onClick={() => handleSort('consumoMedioMensal')}>
                   <div className="flex items-center justify-center gap-1.5">Média / Giro {sortConfig?.key === 'consumoMedioMensal' && (sortConfig.direction === 'asc' ? <ChevronUp className="w-3.5 h-3.5"/> : <ChevronDown className="w-3.5 h-3.5"/>)}</div>
@@ -891,6 +941,11 @@ export const Dashboard: React.FC = () => {
       {/* Cart Modal */}
       {isCartModalOpen && (
         <CartModal onClose={() => setIsCartModalOpen(false)} />
+      )}
+
+      {/* Import Modal */}
+      {isImportModalOpen && (
+        <ImportPurchaseModal onClose={() => setIsImportModalOpen(false)} />
       )}
     </motion.div>
   );

@@ -79,7 +79,7 @@ export const History: React.FC = () => {
       item.type,
       `${item.malha} / ${item.fio} / ${item.largura}`,
       item.material,
-      item.quantity.toString(),
+      Number(item.quantity).toLocaleString('pt-BR'),
       `$ ${item.unitPriceUsd.toFixed(2)}`,
       `$ ${item.totalUsd.toFixed(2)}`
     ]);
@@ -105,13 +105,13 @@ export const History: React.FC = () => {
       'Fio': item.fio,
       'Largura': item.largura,
       'Material': item.material,
-      'Quantidade (m²)': item.quantity,
-      'Valor Unitário (USD)': item.unitPriceUsd,
-      'Valor Total (USD)': item.totalUsd,
-      'Valor Total (BRL)': item.totalBrl,
-      'Giro Atual (meses)': item.currentTurnover === Infinity ? 'Inf' : item.currentTurnover,
+      'Quantidade (m²)': Number(item.quantity) || 0,
+      'Valor Unitário (USD)': Number(item.unitPriceUsd) || 0,
+      'Valor Total (USD)': Number(item.totalUsd) || 0,
+      'Valor Total (BRL)': Number(item.totalBrl) || 0,
+      'Giro Atual (meses)': item.currentTurnover === Infinity ? 'Inf' : Number(item.currentTurnover),
       'Status Atual': item.currentStatus,
-      'Giro Futuro (meses)': item.futureTurnover === Infinity ? 'Inf' : item.futureTurnover,
+      'Giro Futuro (meses)': item.futureTurnover === Infinity ? 'Inf' : Number(item.futureTurnover),
       'Status Futuro': item.futureStatus
     }));
 

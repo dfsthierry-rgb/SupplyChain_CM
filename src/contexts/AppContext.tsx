@@ -166,7 +166,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (p.id !== id) return p;
       
       const giroEstoqueFuturo = p.consumoMedioMensal > 0 
-        ? (p.estoque + p.emTransito + quantity) / p.consumoMedioMensal 
+        ? (p.estoque + p.emTransito + (p.emProducao || 0) + quantity) / p.consumoMedioMensal 
         : Infinity;
         
       let statusEstoqueFuturo: 'Crítico' | 'Atenção' | 'Normal' | 'Excesso' = 'Excesso';
@@ -190,18 +190,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       let quantidadeSugeridaCompra = 0;
       
       if (p.consumoMedioMensal > 0) {
-        const giroSemCompra = (p.estoque + p.emTransito + (p.emProducao || 0) + (p.emCotacao || 0)) / p.consumoMedioMensal;
+        const giroSemCompra = (p.estoque + p.emTransito + (p.emProducao || 0)) / p.consumoMedioMensal;
         
         if (giroSemCompra < settings.thresholdNormal) {
           // A sugestão deve ser a quantidade necessária para atingir o topo do status "Normal"
-          let sugestao = (settings.thresholdNormal - 0.1) * p.consumoMedioMensal - (p.estoque + p.emTransito + (p.emProducao || 0) + (p.emCotacao || 0));
+          let sugestao = (settings.thresholdNormal - 0.1) * p.consumoMedioMensal - (p.estoque + p.emTransito + (p.emProducao || 0));
           
           quantidadeSugeridaCompra = Math.max(0, sugestao);
         }
       }
 
       const giroEstoqueFuturo = p.consumoMedioMensal > 0 
-        ? (p.estoque + p.emTransito + (p.emProducao || 0) + (p.emCotacao || 0) + quantidadeSugeridaCompra) / p.consumoMedioMensal 
+        ? (p.estoque + p.emTransito + (p.emProducao || 0) + quantidadeSugeridaCompra) / p.consumoMedioMensal 
         : Infinity;
         
       let statusEstoqueFuturo: 'Crítico' | 'Atenção' | 'Normal' | 'Excesso' = 'Excesso';

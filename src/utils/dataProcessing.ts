@@ -76,20 +76,20 @@ export const processProducts = (rawProducts: RawProduct[], datasetId: string): P
     estoque: parseSafeNumber(raw.Estoque ?? raw.ESTOQUE),
     emTransito: parseSafeNumber(raw['Em Trânsito (total)'] ?? raw['EM TRÂNSITO']),
     emProducao: parseSafeNumber(raw['Em Produção (total)']),
-    emCotacao: parseSafeNumber(raw.Cotado ?? raw.COTAÇÃO),
-    cotacao: String(raw.Cotado ?? raw.COTAÇÃO ?? ''),
-    po: String(raw['PO Comprado'] ?? raw.PO ?? ''),
-    producao: String(raw['Em Produção (PO)'] ?? raw.PRODUÇÃO ?? ''),
-    aguardando: String(raw.Aguardando ?? raw.AGUARDANDO ?? ''),
-    notaFiscal: String(raw['Inserido em Invoice'] ?? raw['NOTA FISCAL'] ?? ''),
-    container: String(raw['Inserido em Container'] ?? raw.CONTAINER ?? ''),
-    embarcado: String(raw.Embarcado ?? raw.EMBARCADO ?? ''),
-    transbordo: String(raw['Em Transbordo'] ?? raw.TRANSBORDO ?? ''),
-    atracado: String(raw['Atracado Brasil'] ?? raw.ATRACADO ?? ''),
-    liberado: String(raw.Liberado ?? raw.LIBERADO ?? ''),
+    cotacao: parseSafeNumber(raw.Cotado ?? raw.COTAÇÃO),
+    po: parseSafeNumber(raw['PO Comprado'] ?? raw.PO),
+    producao: parseSafeNumber(raw['Em Produção (PO)'] ?? raw.PRODUÇÃO),
+    aguardando: parseSafeNumber(raw.Aguardando ?? raw.AGUARDANDO),
+    notaFiscal: parseSafeNumber(raw['Inserido em Invoice'] ?? raw['NOTA FISCAL']),
+    container: parseSafeNumber(raw['Inserido em Container'] ?? raw.CONTAINER),
+    embarcado: parseSafeNumber(raw.Embarcado ?? raw.EMBARCADO),
+    transbordo: parseSafeNumber(raw['Em Transbordo'] ?? raw.TRANSBORDO),
+    atracado: parseSafeNumber(raw['Atracado Brasil'] ?? raw.ATRACADO),
+    liberado: parseSafeNumber(raw.Liberado ?? raw.LIBERADO),
     consumoAnoAtualDia: parseSafeNumber(raw['Consumo Médio (Ano Atual)'] ?? raw['CONSUMO ANO ATUAL POR DIA']),
     consumoAnoAnteriorDia: parseSafeNumber(raw['Consumo Médio (Ano Anterior)'] ?? raw['CONSUMO ANO ANTERIOS POR DIA']),
-    consumo24MesesDia: parseSafeNumber(raw['Consumo Médio (24m)'] ?? raw['CONSUMO EM 24 MESES POR DIA']),
+    consumo24MesesDia: (raw['Consumo Médio (24m)'] != null && String(raw['Consumo Médio (24m)']).trim() !== '') ? parseSafeNumber(raw['Consumo Médio (24m)']) / 30.4 : parseSafeNumber(raw['CONSUMO EM 24 MESES POR DIA']),
+    consumoMedioMensal: (raw['Consumo Médio (24m)'] != null && String(raw['Consumo Médio (24m)']).trim() !== '') ? parseSafeNumber(raw['Consumo Médio (24m)']) : undefined,
     quantidadeTotal24Meses: parseSafeNumber(raw['QUANTIDADE TOTAL EM 24 MESES']),
     relativo: String(raw.RELATIVO || raw.GRUPO || ''),
     classeAbc: String(raw['Classe ABC'] || ''),
@@ -119,7 +119,10 @@ export const consolidateProducts = (products: Product[], settings: Settings): Co
   // 2. Process Standard Groups (excluding products already in special groups)
   products.forEach(p => {
     if (!groupedProductIds.has(p.id)) {
-      const key = `${p.malha}|${p.fio}|${p.largura}|${p.material}`.toLowerCase();
+      let key = `${p.malha}|${p.fio}|${p.largura}|${p.material}`.toLowerCase();
+      if (key === '|||') {
+        key = `unique-${p.id}`; // Do not group items that have no attributes to group by
+      }
       if (!standardGroups.has(key)) {
         standardGroups.set(key, []);
       }
@@ -135,19 +138,28 @@ export const consolidateProducts = (products: Product[], settings: Settings): Co
     const types = new Set(groupProducts.map(p => p.tipo));
     const tipo = types.size > 1 ? 'Misto' : mainProduct.tipo;
 
-    const estoque = groupProducts.reduce((sum, p) => sum + p.estoque, 0);
-    const emTransito = groupProducts.reduce((sum, p) => sum + p.emTransito, 0);
-    const emProducao = groupProducts.reduce((sum, p) => sum + p.emProducao, 0);
-    const emCotacao = groupProducts.reduce((sum, p) => sum + p.emCotacao, 0);
-    const consumo24MesesDia = groupProducts.reduce((sum, p) => sum + p.consumo24MesesDia, 0);
+    const estoque = groupProducts.reduce((sum, p) => sum + Number(p.estoque || 0), 0);
+    const emTransito = groupProducts.reduce((sum, p) => sum + Number(p.emTransito || 0), 0);
+    const emProducao = groupProducts.reduce((sum, p) => sum + Number(p.emProducao || 0), 0);
+    const cotacao = groupProducts.reduce((sum, p) => sum + Number(p.cotacao || 0), 0);
+    const po = groupProducts.reduce((sum, p) => sum + Number(p.po || 0), 0);
+    const producao = groupProducts.reduce((sum, p) => sum + Number(p.producao || 0), 0);
+    const aguardando = groupProducts.reduce((sum, p) => sum + Number(p.aguardando || 0), 0);
+    const notaFiscal = groupProducts.reduce((sum, p) => sum + Number(p.notaFiscal || 0), 0);
+    const container = groupProducts.reduce((sum, p) => sum + Number(p.container || 0), 0);
+    const embarcado = groupProducts.reduce((sum, p) => sum + Number(p.embarcado || 0), 0);
+    const transbordo = groupProducts.reduce((sum, p) => sum + Number(p.transbordo || 0), 0);
+    const atracado = groupProducts.reduce((sum, p) => sum + Number(p.atracado || 0), 0);
+    const liberado = groupProducts.reduce((sum, p) => sum + Number(p.liberado || 0), 0);
+
+    const consumoMedioMensal = groupProducts.reduce((sum, p) => sum + (p.consumoMedioMensal ?? (p.consumo24MesesDia * (settings.daysInMonth || 30.4))), 0);
+    const consumo24MesesDia = consumoMedioMensal / (settings.daysInMonth || 30.4);
     const quantidadeTotal24Meses = groupProducts.reduce((sum, p) => sum + p.quantidadeTotal24Meses, 0);
     
     const classeAbc = mainProduct.classeAbc;
     const subClasseAbc = mainProduct.subClasseAbc;
     
     const usdM2 = groupProducts.reduce((sum, p) => sum + p.usdM2, 0) / groupProducts.length;
-
-    const consumoMedioMensal = consumo24MesesDia;
     
     const giroEstoqueMensalAtual = consumoMedioMensal > 0 ? estoque / consumoMedioMensal : Infinity;
     
@@ -159,17 +171,17 @@ export const consolidateProducts = (products: Product[], settings: Settings): Co
     let quantidadeSugeridaCompra = 0;
     
     if (consumoMedioMensal > 0) {
-      const giroSemCompra = (estoque + emTransito + emProducao + emCotacao) / consumoMedioMensal;
+      const giroSemCompra = (estoque + emTransito + emProducao) / consumoMedioMensal;
       
       if (giroSemCompra < settings.thresholdNormal) {
         // A sugestão deve ser a quantidade necessária para atingir o topo do status "Normal"
-        let sugestao = (settings.thresholdNormal - 0.1) * consumoMedioMensal - (estoque + emTransito + emProducao + emCotacao);
+        let sugestao = (settings.thresholdNormal - 0.1) * consumoMedioMensal - (estoque + emTransito + emProducao);
         quantidadeSugeridaCompra = Math.max(0, sugestao);
       }
     }
 
     const giroEstoqueFuturo = consumoMedioMensal > 0 
-      ? (estoque + emTransito + emProducao + emCotacao + quantidadeSugeridaCompra) / consumoMedioMensal 
+      ? (estoque + emTransito + emProducao + quantidadeSugeridaCompra) / consumoMedioMensal 
       : Infinity;
       
     let statusEstoqueFuturo: 'Crítico' | 'Atenção' | 'Normal' | 'Excesso' = 'Excesso';
@@ -190,7 +202,16 @@ export const consolidateProducts = (products: Product[], settings: Settings): Co
       estoque,
       emTransito,
       emProducao,
-      emCotacao,
+      cotacao,
+      po,
+      producao,
+      aguardando,
+      notaFiscal,
+      container,
+      embarcado,
+      transbordo,
+      atracado,
+      liberado,
       consumo24MesesDia,
       quantidadeTotal24Meses,
       classeAbc,
