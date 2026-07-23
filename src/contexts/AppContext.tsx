@@ -165,8 +165,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setConsolidatedProducts(prev => prev.map(p => {
       if (p.id !== id) return p;
       
+      const totalTransitDetailed = (p.cotacao || 0) + (p.po || 0) + (p.producao || 0) + (p.aguardando || 0) + (p.notaFiscal || 0) + (p.container || 0) + (p.embarcado || 0) + (p.transbordo || 0) + (p.atracado || 0) + (p.liberado || 0);
       const giroEstoqueFuturo = p.consumoMedioMensal > 0 
-        ? (p.estoque + p.emTransito + (p.emProducao || 0) + quantity) / p.consumoMedioMensal 
+        ? (p.estoque + totalTransitDetailed + quantity) / p.consumoMedioMensal 
         : Infinity;
         
       let statusEstoqueFuturo: 'Crítico' | 'Atenção' | 'Normal' | 'Excesso' = 'Excesso';
@@ -200,8 +201,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
       }
 
+      const totalTransitDetailed = (p.cotacao || 0) + (p.po || 0) + (p.producao || 0) + (p.aguardando || 0) + (p.notaFiscal || 0) + (p.container || 0) + (p.embarcado || 0) + (p.transbordo || 0) + (p.atracado || 0) + (p.liberado || 0);
       const giroEstoqueFuturo = p.consumoMedioMensal > 0 
-        ? (p.estoque + p.emTransito + (p.emProducao || 0) + quantidadeSugeridaCompra) / p.consumoMedioMensal 
+        ? (p.estoque + totalTransitDetailed + quantidadeSugeridaCompra) / p.consumoMedioMensal 
         : Infinity;
         
       let statusEstoqueFuturo: 'Crítico' | 'Atenção' | 'Normal' | 'Excesso' = 'Excesso';

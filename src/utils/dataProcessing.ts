@@ -151,6 +151,8 @@ export const consolidateProducts = (products: Product[], settings: Settings): Co
     const transbordo = groupProducts.reduce((sum, p) => sum + Number(p.transbordo || 0), 0);
     const atracado = groupProducts.reduce((sum, p) => sum + Number(p.atracado || 0), 0);
     const liberado = groupProducts.reduce((sum, p) => sum + Number(p.liberado || 0), 0);
+    
+    const totalTransitDetailed = cotacao + po + producao + aguardando + notaFiscal + container + embarcado + transbordo + atracado + liberado;
 
     const consumoMedioMensal = groupProducts.reduce((sum, p) => sum + (p.consumoMedioMensal ?? (p.consumo24MesesDia * (settings.daysInMonth || 30.4))), 0);
     const consumo24MesesDia = consumoMedioMensal / (settings.daysInMonth || 30.4);
@@ -171,17 +173,17 @@ export const consolidateProducts = (products: Product[], settings: Settings): Co
     let quantidadeSugeridaCompra = 0;
     
     if (consumoMedioMensal > 0) {
-      const giroSemCompra = (estoque + emTransito + emProducao) / consumoMedioMensal;
+      const giroSemCompra = (estoque + totalTransitDetailed) / consumoMedioMensal;
       
       if (giroSemCompra < settings.thresholdNormal) {
         // A sugestão deve ser a quantidade necessária para atingir o topo do status "Normal"
-        let sugestao = (settings.thresholdNormal - 0.1) * consumoMedioMensal - (estoque + emTransito + emProducao);
+        let sugestao = (settings.thresholdNormal - 0.1) * consumoMedioMensal - (estoque + totalTransitDetailed);
         quantidadeSugeridaCompra = Math.max(0, sugestao);
       }
     }
 
     const giroEstoqueFuturo = consumoMedioMensal > 0 
-      ? (estoque + emTransito + emProducao + quantidadeSugeridaCompra) / consumoMedioMensal 
+      ? (estoque + totalTransitDetailed + quantidadeSugeridaCompra) / consumoMedioMensal 
       : Infinity;
       
     let statusEstoqueFuturo: 'Crítico' | 'Atenção' | 'Normal' | 'Excesso' = 'Excesso';
@@ -237,4 +239,8 @@ export const consolidateProducts = (products: Product[], settings: Settings): Co
   });
 
   return consolidated;
+};
+
+export const getTotalTransit = (p: any) => {
+  return (Number(p.cotacao) || 0) + (Number(p.po) || 0) + (Number(p.producao) || 0) + (Number(p.aguardando) || 0) + (Number(p.notaFiscal) || 0) + (Number(p.container) || 0) + (Number(p.embarcado) || 0) + (Number(p.transbordo) || 0) + (Number(p.atracado) || 0) + (Number(p.liberado) || 0);
 };

@@ -11,6 +11,7 @@ import { Treemap, ResponsiveContainer, Tooltip as RechartsTooltip } from 'rechar
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { ConsolidatedProduct, Product } from '../types';
+import { getTotalTransit } from '../utils/dataProcessing';
 import { ProgramPurchaseModal } from '../components/ProgramPurchaseModal';
 import { CartModal } from '../components/CartModal';
 import { ImportPurchaseModal } from '../components/ImportPurchaseModal';
@@ -18,7 +19,8 @@ import { ProductRow } from '../components/ProductRow';
 import { motion } from 'motion/react';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import * as XLSX from 'xlsx';
+import ExcelJS from 'exceljs';
+import { addDataToSheet, saveWorkbook } from '../utils/excel';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
@@ -419,7 +421,10 @@ export const Dashboard: React.FC = () => {
     doc.setFontSize(10);
     doc.text(`Gerado em: ${format(new Date(), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })}`, 14, 22);
 
-    const tableColumn = ["Código", "Item", "Tipo", "Malha", "Material", "Classe", "Sub", "Estoque", "Trânsito", "Produção", "Etapas Trânsito", "Consumo (M/Mês)", "Giro Atual", "Status Atual", "Sugestão Compra", "Status Futuro"];
+    const tableColumn = ["Código", "Item", "Tipo", "Malha", "Material", "Classe", "Sub", "Estoque", "Etapas Trânsito", "Total em Trânsito", "Consumo (M/Mês)", "Giro Atual", "Status Atual", "Sugestão Compra", "Status Futuro"];
+    
+
+    
     const tableRows = filteredProducts.flatMap(product => {
       const rows = [[
         'originalProducts' in product ? product.originalProducts.map(op => op.codigo).join(', ') : '',
@@ -430,9 +435,8 @@ export const Dashboard: React.FC = () => {
         product.classeAbc || '',
         product.subClasseAbc || '',
         Number(product.estoque).toLocaleString('pt-BR'),
-        Number(product.emTransito).toLocaleString('pt-BR'),
-        Number(product.emProducao).toLocaleString('pt-BR'),
         getTransitStages(product),
+        getTotalTransit(product).toLocaleString('pt-BR'),
         Number(product.consumoMedioMensal).toLocaleString('pt-BR', { maximumFractionDigits: 0 }),
         product.giroEstoqueMensalAtual === Infinity ? '∞' : Number(product.giroEstoqueMensalAtual).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
         product.statusEstoqueAtual,
@@ -477,7 +481,7 @@ export const Dashboard: React.FC = () => {
     doc.save(`relatorio_estoque_${format(new Date(), 'yyyy-MM-dd_HHmm')}.pdf`);
   };
 
-  const generateExcel = () => {
+  const generateExcel = async () => {
     const formatData = (products: ConsolidatedProduct[]) => products.flatMap(product => {
       const rows: any[] = [{
         'Código': 'originalProducts' in product ? product.originalProducts.map(op => op.codigo).join(', ') : '',
@@ -489,8 +493,7 @@ export const Dashboard: React.FC = () => {
         'Classe ABC': product.classeAbc || '',
         'Sub-Classe ABC': product.subClasseAbc || '',
         'Estoque': Number(product.estoque) || 0,
-        'Trânsito (Total)': Number(product.emTransito) || 0,
-        'Produção (Total)': Number(product.emProducao) || 0,
+        'Total em Trânsito': getTotalTransit(product),
         'Cotação': Number(product.cotacao) || 0,
         'PO Comprado': Number(product.po) || 0,
         'Em Produção (PO)': Number(product.producao) || 0,
@@ -520,8 +523,7 @@ export const Dashboard: React.FC = () => {
             'Classe ABC': op.classeAbc || '',
             'Sub-Classe ABC': op.subClasseAbc || '',
             'Estoque': Number(op.estoque) || 0,
-            'Trânsito (Total)': Number(op.emTransito) || 0,
-            'Produção (Total)': Number(op.emProducao) || 0,
+            'Total em Trânsito': getTotalTransit(op),
             'Cotação': Number(op.cotacao) || 0,
             'PO Comprado': Number(op.po) || 0,
             'Em Produção (PO)': Number(op.producao) || 0,
@@ -549,26 +551,31 @@ export const Dashboard: React.FC = () => {
     const dataImportadas = formatData(filteredProducts.filter(p => p.tipo?.toUpperCase() === 'IMPORTADA'));
     const dataZampese = formatData(filteredProducts.filter(p => p.tipo?.toUpperCase() === 'ZAMPESE'));
 
-    const wb = XLSX.utils.book_new();
+    const wb = new ExcelJS.Workbook();
     
     if (dataTotal.length > 0) {
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dataTotal), "Total");
+      const ws = wb.addWorksheet('Total');
+      addDataToSheet(ws, dataTotal);
     }
     if (dataMistos.length > 0) {
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dataMistos), "Mistos");
+      const ws = wb.addWorksheet('Mistos');
+      addDataToSheet(ws, dataMistos);
     }
     if (dataImportadas.length > 0) {
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dataImportadas), "Importadas");
+      const ws = wb.addWorksheet('Importadas');
+      addDataToSheet(ws, dataImportadas);
     }
     if (dataZampese.length > 0) {
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dataZampese), "Zampese");
+      const ws = wb.addWorksheet('Zampese');
+      addDataToSheet(ws, dataZampese);
     }
 
-    if (wb.SheetNames.length === 0) {
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([{}]), "Sem Dados");
+    if (wb.worksheets.length === 0) {
+      const ws = wb.addWorksheet('Sem Dados');
+      addDataToSheet(ws, [{ Mensagem: 'Nenhum dado encontrado para os filtros atuais.' }]);
     }
 
-    XLSX.writeFile(wb, `relatorio_estoque_${format(new Date(), 'yyyy-MM-dd_HHmm')}.xlsx`);
+    await saveWorkbook(wb, `relatorio_estoque_${format(new Date(), 'yyyy-MM-dd_HHmm')}.xlsx`);
   };
 
   const containerVariants = {

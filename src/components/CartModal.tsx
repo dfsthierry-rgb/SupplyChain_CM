@@ -12,7 +12,8 @@ import autoTable from 'jspdf-autotable';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { useNavigate } from 'react-router-dom';
-import * as XLSX from 'xlsx';
+import ExcelJS from 'exceljs';
+import { addDataToSheet, saveWorkbook } from '../utils/excel';
 
 interface CartModalProps {
   onClose: () => void;
@@ -107,11 +108,11 @@ export const CartModal: React.FC<CartModalProps> = ({ onClose }) => {
         'Status Futuro': item.futureStatus
       }));
 
-      const worksheet = XLSX.utils.json_to_sheet(excelData);
-      const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, worksheet, 'Programação de Compra');
+      const wb = new ExcelJS.Workbook();
+      const ws = wb.addWorksheet('Programação de Compra');
+      addDataToSheet(ws, excelData);
       
-      XLSX.writeFile(workbook, `Compra_${format(new Date(order.createdAt), 'yyyyMMdd_HHmm')}.xlsx`);
+      await saveWorkbook(wb, `Compra_${format(new Date(order.createdAt), 'yyyyMMdd_HHmm')}.xlsx`);
 
       clearCart();
       onClose();
